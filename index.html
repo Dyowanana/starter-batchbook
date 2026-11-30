@@ -296,6 +296,20 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
   .nav .btn { padding: 13px 16px; }
   .pcard { padding: 18px; }
 }
+/* intro fits on one screen */
+.hero-card { padding-top: 18px !important; padding-bottom: 18px !important; }
+.hero-card .step { gap: 12px; }
+.hero-card .intro-top .mascot { width: 52px; height: 52px; }
+.hero-card h1 { font-size: clamp(30px, 7.5vw, 42px); }
+.hero-card .lede { font-size: 15px; }
+.hero-card .wtab { padding: 9px 14px 20px; margin-bottom: -12px; border-radius: 16px 16px 0 0; }
+.hero-card .wt { font-size: 13.5px; }
+.hero-card .wtab .wn { width: 22px; height: 22px; font-size: 12px; }
+.hero-card .wpocket { padding: 11px 14px; }
+.hero-card .wpocket small { font-size: 12.5px; }
+.hero-card .nav { margin-top: 2px; }
+.quiz { padding-top: 10px; }
+.stack { margin-top: 6px; }
 /* intro hero */
 .hero-card { text-align: left; }
 .hero-card .mascot { width: 128px; height: 128px; }
@@ -464,7 +478,6 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 <body>
 
 <main class="quiz" id="quiz">
-  <div class="ws"><span class="ws-mark">B</span><span id="brandName">Content Starter Batchbook</span></div>
   <div id="stepBox"></div>
 </main>
 
