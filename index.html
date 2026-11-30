@@ -2818,13 +2818,24 @@ function render() {
   }
   const partDone = partSteps.every(s => A.chat[s.id] != null);
   const box = $("stepBox");
-  box.innerHTML = `<div class="stack"><div class="card ${viewPart === 6 ? "rays" : ""}">
+  const navHTML = `${viewPart > 1 ? `<button class="btn" data-go="back">← Back</button>` : `<button class="btn" data-go="intro">← Back</button>`}
+      ${partDone && viewPart < 6 ? `<button class="btn primary" data-go="next">Next →</button>` : ""}`;
+  const shell = box.querySelector(".card[data-part]");
+  if (shell && +shell.dataset.part === viewPart) {
+    // same card: only the conversation and buttons change, nothing else redraws
+    $("chatLog").innerHTML = log; $("err").textContent = "";
+    shell.querySelector(".nav").innerHTML = navHTML;
+    wire(cur && cur.part === viewPart ? cur : null);
+    const inp2 = $("ownIn"); if (inp2 && window.innerWidth > 760 && (cur?.type === "email" || (cur?.type === "text" && !cur.sugs))) inp2.focus({ preventScroll: true });
+    const last = $("chatLog").lastElementChild; if (last) { const r = last.getBoundingClientRect(); if (r.bottom > innerHeight - 40) window.scrollBy({ top: r.bottom - innerHeight + 120, behavior: "smooth" }); }
+    return;
+  }
+  box.innerHTML = `<div class="stack"><div class="card ${viewPart === 6 ? "rays" : ""}" data-part="${viewPart}">
     <div class="parts">${PARTS.map((p, i) => `<i class="${i + 1 < viewPart ? "on" : i + 1 === viewPart ? "now" : ""}"></i>`).join("")}</div>
     <div class="top-row"><span class="partpill">${viewPart > 5 ? "Last step" : PARTS[viewPart - 1].name}</span>${mascot(th.m, th.shape)}</div>
     <div class="chatlog" id="chatLog">${log}</div>
     <p class="err" id="err"></p>
-    <div class="nav">${viewPart > 1 ? `<button class="btn" data-go="back">← Back</button>` : `<button class="btn" data-go="intro">← Back</button>`}
-      ${partDone && viewPart < 6 ? `<button class="btn primary" data-go="next">Next →</button>` : ""}</div>
+    <div class="nav">${navHTML}</div>
     <p class="hint chat-hint">Tap any of your answers to change it.</p>
   </div></div>`;
   wire(cur && cur.part === viewPart ? cur : null);
@@ -2866,7 +2877,7 @@ function answer(s, value, display) {
   const next = steps.find(x => A.chat[x.id] == null);
   if (next.part !== viewPart) return render();   // part finished: show it with Next
   typing = true; render();
-  setTimeout(() => { typing = false; render(); }, 420);
+  setTimeout(() => { typing = false; render(); }, 380);
 }
 function wire(s) {
   const box = $("stepBox");
@@ -2881,7 +2892,10 @@ function wire(s) {
     if (t.dataset.multi != null) {
       const v = t.dataset.multi, cur = s.get() || [];
       if (!cur.includes(v) && s.max && cur.length >= s.max) { $("err").textContent = `Up to ${s.max}.`; return; }
-      s.set(cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]); return render();
+      const on = !cur.includes(v);
+      s.set(on ? [...cur, v] : cur.filter(x => x !== v));
+      t.classList.toggle("on", on); t.textContent = (on ? "✓ " : "") + ((s.options.find(o => o[0] === v) || [v, v])[1]);
+      $("err").textContent = ""; return;
     }
     if (t.dataset.skip != null) { if (s.type === "multi") s.set([]); return answer(s, "", "Skipped"); }
     if (t.dataset.done != null) {
