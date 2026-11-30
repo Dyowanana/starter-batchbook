@@ -224,6 +224,7 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .sug { border: 2px solid var(--line2); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; transition: transform .12s, border-color .12s; }
 .sug:hover { border-color: var(--ink); }
 .sug:active { transform: scale(.97); }
+.sug.more { border-style: dashed; color: #5E5869; }
 .sug.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .ownrow { display: flex; gap: 8px; align-items: center; background: var(--paper); border: 2px solid var(--line2); border-radius: 999px; padding: 4px 4px 4px 14px; }
 .ownrow:focus-within { border-color: var(--ink); }
@@ -2692,6 +2693,28 @@ const SUGGEST = {
     disagree: ["AI is only for coders", "you need the newest phone", "tech is too complicated to learn"],
     untalked: ["how much time small automations save", "AI tools that are actually free", "tech overwhelm"] }
 };
+Object.assign(SUGGEST, {
+  "Gaming": { alias: /gam|esport|stream|twitch|playstation|xbox|nintendo|minecraft|valorant/i, subs: ["game reviews", "tips and tricks", "setup tour", "funny moments", "beginner guides"],
+    believe: ["you don't need a pricey setup to enjoy gaming", "story games are underrated", "gaming is a real skill"],
+    disagree: ["gaming is a waste of time", "you need the newest console", "only pros should stream"],
+    untalked: ["how lonely solo gaming can get", "gaming burnout", "how fast in-game purchases add up"] },
+  "Sports": { alias: /sport|basketball|football|soccer|volley|tennis|badminton|boxing|athlet/i, subs: ["training", "game breakdowns", "highlights", "athlete life", "beginner tips"],
+    believe: ["fundamentals beat flashy moves", "recovery is part of training", "anyone can start a sport as an adult"],
+    disagree: ["you're too old to start a sport", "talent beats practice", "you need expensive gear"],
+    untalked: ["the mental side of sports", "how hard injuries are mentally", "playing sports after school ends"] },
+  "Music": { alias: /music|sing|song|guitar|piano|produc|rap|band/i, subs: ["covers", "song breakdowns", "gear", "practice routine", "behind the song"],
+    believe: ["you don't need perfect pitch to make music", "practice beats talent", "a cheap setup is enough to start"],
+    disagree: ["it's too late to learn an instrument", "you need a label to make it", "music theory kills creativity"],
+    untalked: ["how long one song really takes", "posting music nobody hears yet", "creative block"] },
+  "Cars": { alias: /car|auto|motor|drive|jdm/i, subs: ["car reviews", "mods", "maintenance tips", "car spotting", "road trips"],
+    believe: ["you don't need a fast car to love cars", "basic maintenance saves you money", "every car has a story"],
+    disagree: ["you need a supercar to make car content", "mods always make a car better", "car people are all rich"],
+    untalked: ["how much car ownership really costs", "learning to fix your own car", "car anxiety for new drivers"] }
+});
+// shown first; the rest are behind "Show more"
+const NICHES_TOP = ["Fashion", "Fitness", "Gaming", "Food", "Tech & AI", "Business", "Money", "Beauty", "Sports", "Travel", "Productivity", "Content creation"];
+const NICHES_MORE = ["Music", "Cars", "Art & design", "Photography", "Pets", "Books", "Movies & TV", "Anime", "Comedy", "Career", "Coding", "Health & nutrition",
+  "Outdoors", "DIY & crafts", "Self-growth", "Wellness", "Study", "Home", "Parenting", "Relationships", "Language learning", "Real estate", "Faith"];
 const STORY_SUG = {
   oldMe: ["saying yes to everything", "starting things and never finishing", "comparing myself to everyone online", "waiting to feel ready", "spending without a plan"],
   newMe: ["protecting my time", "doing a little every day", "focusing on my own lane", "starting before I feel ready", "saving first, spending after"],
@@ -2748,7 +2771,8 @@ function flow() {
     get: () => A.platforms, set: v => A.platforms = v });
   // Part 2: content pillars
   N({ id: "pillars", part: 2, say: "What do you post about? Pick 1 to 5 pillars.", type: "multi", own: "Something else? Type it", max: 5, min: 1,
-    options: [...new Set([...Object.keys(SUGGEST), ...A.topics.filter(Boolean)])].map(k => [k, k]),
+    more: NICHES_TOP.length,
+    options: [...new Set([...NICHES_TOP, ...NICHES_MORE, ...A.topics.filter(Boolean)])].map(k => [k, k]),
     get: () => A.topics.filter(Boolean), set: v => { A.topics = v; syncSubs(); } });
   A.topics.filter(Boolean).forEach((t, i) => N({ id: `subs${i}`, part: 2, say: `Subtopics for ${lowFirst(t)}? Tap any that fit. (optional)`, type: "multi", own: "Add your own", skip: true,
     options: [...new Set([...sugFor(t).subs, ...subsOf(t)])].map(x => [x, x]), get: () => subsOf(t), set: v => { A.subMap[t] = v; syncSubs(); } }));
@@ -2854,7 +2878,9 @@ function renderIntro() {
 function widget(s) {
   if (s.type === "chips") return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug" data-pick="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
   if (s.type === "multi") { const cur = s.get() || [];
-    return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug ${cur.includes(v) ? "on" : ""}" data-multi="${esc(v)}">${cur.includes(v) ? "✓ " : ""}${esc(l)}</button>`).join("")}</div>
+    const opts = s.more && !A.showAllNiches ? s.options.filter((o, i) => i < s.more || cur.includes(o[0])) : s.options;
+    const moreBtn = s.more && !A.showAllNiches ? `<button class="sug more" data-showmore>+ Show more</button>` : "";
+    return `<div class="sugs">${opts.map(([v, l]) => `<button class="sug ${cur.includes(v) ? "on" : ""}" data-multi="${esc(v)}">${cur.includes(v) ? "✓ " : ""}${esc(l)}</button>`).join("")}${moreBtn}</div>
       ${s.own ? `<form class="ownrow" data-own><input id="ownIn" placeholder="${esc(s.own)}" enterkeyhint="done"><button class="ownadd" aria-label="Add">+</button></form>` : ""}
       <div class="row-btns">${s.skip ? `<button class="btn" data-skip>Skip</button>` : ""}<button class="okbtn" data-done>Done ✓</button></div>`; }
   if (s.type === "card") {
@@ -2889,6 +2915,7 @@ function wire(s) {
     if (t.dataset.edit) { const steps = flow(), i = steps.findIndex(x => x.id === t.dataset.edit); steps.slice(i).forEach(x => delete A.chat[x.id]); viewPart = steps[i].part; save(); return render(); }
     if (!s) return;
     if (t.dataset.pick != null) { const o = s.options ? s.options.find(x => x[0] === t.dataset.pick) : [t.dataset.pick, t.dataset.pick]; return answer(s, o[0], o[1]); }
+    if (t.dataset.showmore != null) { A.showAllNiches = true; return render(); }
     if (t.dataset.multi != null) {
       const v = t.dataset.multi, cur = s.get() || [];
       if (!cur.includes(v) && s.max && cur.length >= s.max) { $("err").textContent = `Up to ${s.max}.`; return; }
