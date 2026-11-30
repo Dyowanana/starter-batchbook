@@ -199,6 +199,28 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .pl-row.done .pl-main b, .pl-row.done .pl-hook { text-decoration: line-through; opacity: .55; }
 .deck-tops { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .deck-tops #toPlan { background: #FFFDF8; color: #1E1B2E; width: auto; }
+/* post sheet */
+.first-tip { background: #FFF4D6; color: #402c1b; border-radius: 14px; padding: 12px 14px; font-size: 14px; }
+.first-tip ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.ps-head { display: grid; gap: 8px; }
+.ps-idea { font: 700 11.5px/1 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.ps-hook { font-size: 24px; line-height: 1.2; }
+.ps-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; color: var(--muted); }
+.ps-why { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ps-why > div { background: var(--side); border-radius: 12px; padding: 10px 12px; }
+.ps-why b { font-size: 12.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.ps-why p { margin: 4px 0 0; font-size: 14px; }
+.sec h3 .edit-tip { font-size: 11.5px; padding: 3px 8px; }
+.ps-pct { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); font-weight: 600; }
+.ps-more { border-top: 1px solid var(--line); padding-top: 10px; }
+.ps-more summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 4px 0; }
+.ps-more[open] summary { margin-bottom: 10px; }
+.ps-more .box { margin-top: 10px; }
+@media (max-width: 520px) { .ps-why { grid-template-columns: 1fr; } }
+.dpost .slide { flex-basis: 56%; max-width: 230px; padding: 14px 12px; }
+.dpost .slide.cover .sl-text { font-size: 17px; }
+.dpost .slide .sl-text { font-size: 14px; }
+.dpost .frame { width: min(210px, 62%); }
 /* post previews on the first-post card */
 .pv { display: grid; gap: 8px; }
 .pv-label { font: 600 11.5px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #8A8396; }
@@ -1703,6 +1725,7 @@ async function finish() {
       body: JSON.stringify({ name: A.name, email: A.email, wantsUpdates: A.updates, makingFor: A.forWhat, about: whoAmI() || A.page, topics: A.topics, platforms: A.platforms }) }); } catch (e) {}
   }
   BOOK = generate(A);
+  ideaPass(BOOK.posts);
   fixSameDay();
   save();
   showPlan();
@@ -1738,7 +1761,7 @@ function postPreview(p) {
     const slides = p.slides.map((x, i) => `<div class="slide ${x.role}">
         <span class="grip" title="Drag to move">⋮⋮</span><span class="sn">${i + 1}/${n}</span>
         ${n > 1 ? `<button class="sdel" data-sdel="${i}" aria-label="Delete slide">×</button>` : ""}
-        ${ed(`data-sl="${i}"`, x.t, x.role === "cover" ? "Your hook" : x.role === "end" ? "Your CTA" : "One point, one short line", "sl-text")}</div>`).join("");
+        ${ed(`data-sl="${i}"`, x.t, x.ph || (x.role === "cover" ? "Your hook" : x.role === "end" ? "Your CTA" : "One point, one short line"), "sl-text")}</div>`).join("");
     return `<div class="pv"><div class="pv-label">Your carousel · swipe, drag ⋮⋮ to reorder</div><div class="slides">${slides}<button class="slide add" data-sadd>+ Add slide</button></div></div>`;
   }
   if (p.type === "lowEffort") {
@@ -1752,7 +1775,7 @@ function postPreview(p) {
       <div class="frame ${split ? "split" : ""}">${inner}
         <div class="play" aria-hidden="true">▶</div>
         <div class="side" aria-hidden="true"><span>♥</span><span>💬</span><span>↗</span></div>
-        ${visual ? `<div class="cap">${ed(`data-slot="${esc(visual)}"`, p.slots[visual], "What's on screen (B-roll)", "")}</div>` : ""}
+        ${visual ? `<div class="cap">${ed(`data-slot="${esc(visual)}"`, p.slots[visual], (p.ph || {})[visual] || "What's on screen (B-roll)", "")}</div>` : ""}
       </div></div>`;
   }
   // talking + story videos: a script split into hook / content / CTA
@@ -1763,7 +1786,7 @@ function postPreview(p) {
     <div class="script">
       <div class="sc-part hook"><div class="sc-tag">HOOK<small>0–3s</small></div><div class="sc-body">${ed(`data-f="hook"`, p.hook, "Your hook")}</div></div>
       <div class="sc-part content"><div class="sc-tag">CONTENT<small>${p.type === "talking" ? "3–45s" : "the story"}</small></div><div class="sc-body">
-        ${body.map(l => `<div class="sc-line"><span class="sc-l">${esc(l)}</span>${ed(`data-slot="${esc(l)}"`, p.slots[l], (PH[p.fmt] || [])[sl.indexOf(l)] || "Write this part…")}</div>`).join("")}
+        ${body.map(l => `<div class="sc-line"><span class="sc-l">${esc(l)}</span>${ed(`data-slot="${esc(l)}"`, p.slots[l], (p.ph || {})[l] || (PH[p.fmt] || [])[sl.indexOf(l)] || "Write this part…")}</div>`).join("")}
         ${broll ? `<div class="sc-line"><span class="sc-l">B-roll to film</span>${ed(`data-slot="${esc(broll)}"`, p.slots[broll], "Clips to cut to")}</div>` : ""}
       </div></div>
       <div class="sc-part cta"><div class="sc-tag">CTA<small>last 3s</small></div><div class="sc-body">${p.purpose === "virality"
@@ -1891,6 +1914,7 @@ function wirePost(root, p, again) {
     if (t.dataset.act === "hook") { p.hook = swapHook(p); if (p.slides?.[0]?.role === "cover") p.slides[0].t = p.hook;
       if (p.fmt === "singleBroll") p.slots[F[p.fmt].slots[1]] = p.hook; if (p.fmt === "problemStatement") p.slots[F[p.fmt].slots[0]] = p.hook;
       save(); again(true); }
+    if (t.dataset.act === "idea") { if (swapIdea(p)) { save(); again(true); } else alert("This is your intro post. Keep it simple!"); }
     if (t.dataset.act === "angle") { if (anotherAngle(p)) { save(); again(true); } else alert("Add another take or your story in the quiz to get more angles."); }
   });
   const row = root.querySelector(".slides");
@@ -1901,7 +1925,7 @@ function wirePost(root, p, again) {
     } });
   }).catch(() => {});
 }
-const swapButtons = `<div class="swaps"><button class="sbtn" data-act="hook">Try another hook</button><button class="sbtn" data-act="angle">Try another angle</button></div>`;
+const swapButtons = `<div class="swaps"><button class="sbtn" data-act="hook">Try another hook</button><button class="sbtn" data-act="idea">Try another idea</button></div>`;
 
 function showDeck(open = false, focusSel) {
   SCREEN = "deck";
@@ -2263,7 +2287,6 @@ function showBook(keepScroll) {
       <div class="seg" role="tablist">${views.map(v => `<button role="tab" aria-selected="${VIEW === v}" data-view="${v}">${{ list: "List", week: "Week", month: "Month" }[v]}</button>`).join("")}</div>
       <div class="bk-actions">
         <button class="btn" id="xPlan">My plan</button>
-        <button class="btn" id="xDeck">My first posts</button>
         <button class="btn primary" id="xIcs">Add schedule to my calendar</button>
         <details class="exp"><summary class="btn">Export ▾</summary><div class="exp-menu">
           <button class="btn" id="xExcel">Excel / Google Sheets</button><button class="btn" id="xNotion">Notion</button>
@@ -2355,7 +2378,7 @@ function showPlan(keep) {
     if (t.dataset.tick) { BOOK.done[t.dataset.tick] = !BOOK.done[t.dataset.tick]; const p = BOOK.posts.find(x => x.id === t.dataset.tick); if (p) p.status = BOOK.done[p.id] ? "Posted" : "Idea"; save(); return showPlan(true); }
     if (t.dataset.open) return openPost(t.dataset.open);
     if (t.dataset.block) return openBlock(t.dataset.block);
-    if (t.id === "plStart") { deckI = 0; SCREEN = "deck"; showDeck(); window.scrollTo(0, 0); }
+    if (t.id === "plStart") { const first = BOOK.posts.slice().sort((a, b) => a.date.localeCompare(b.date) || toMin(a.at || A.postAt) - toMin(b.at || A.postAt))[0]; if (first) openPost(first.id); }
     if (t.id === "plCal") { showBook(); }
     if (t.id === "plIcs") exportIcs();
   };
@@ -2392,47 +2415,47 @@ function exportIcs() {
 function openPost(id) {
   const p = BOOK.posts.find(x => x.id === id); if (!p) return;
   const f = F[p.fmt], pur = PURPOSES[p.purpose];
+  const pct = progress(p);
   $("drawer").innerHTML = `
-    <div class="drawer-bar"><span>${fmtDate(p.date)} · ${fmtTime(toMin(p.at || A.postAt))} · ${esc(p.topic)}</span><span><button class="btn" id="dClose">Close ✕</button></span></div>
+    <div class="drawer-bar"><span>${fmtDate(p.date)} · ${fmtTime(toMin(p.at || A.postAt))}</span><span><button class="btn" id="dClose">Close ✕</button></span></div>
     <div class="drawer-body dpost">
-      <div class="pc-head"><span class="ppill p-${p.purpose}">${pur.label}</span><span class="pc-plats">${platRow(p)}</span></div>
-      <p class="edit-tip">✎ Tap any text to edit it. It saves as you type.</p>
-      <div class="pc-desc" contenteditable="true" data-f="point">${esc(p.point)}</div>
-      ${postPreview(p)}
-      ${swapButtons}
+      ${p.first ? `<div class="first-tip"><b>Don't overthink your first post.</b><ul>${FIRST_POST_TIPS.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
+      <div class="ps-head">
+        <span class="ps-idea">${esc(p.ideaName || f.name)}</span>
+        <h2 class="ps-hook" contenteditable="true" data-f="hook" spellcheck="false">${esc(p.hook)}</h2>
+        <div class="ps-meta"><span class="pill c-${p.type}">${TYPES[p.type].label}</span><span>~${p.mins || 15} min to make</span><span>${pur.label}</span><span class="pc-plats">${platRow(p)}</span></div>
+      </div>
+      ${p.why ? `<div class="ps-why"><div><b>Why it works</b><p>${esc(p.why)}</p></div><div><b>What you need</b><p>${esc(p.need)}</p></div></div>` : ""}
+      <div class="sec"><h3>Make it <span class="edit-tip">✎ tap to edit</span></h3>${postPreview(p)}${swapButtons}</div>
+      <div class="sec"><h3>Steps <span class="ps-pct">${ring(pct)} ${pct}%</span></h3>${stepsHTML(p)}</div>
+      <details class="ps-more"><summary>Date, time, platforms and notes</summary>
       <div class="props">
         <label>Post on ✎</label><input class="prop editable" type="date" data-p="date" value="${p.date}">
         <label>Post at ✎</label><input class="prop editable" type="time" data-p="at" value="${p.at || A.postAt}">
-        <label>Content</label><div class="v">${TYPES[p.type].label} · ${esc(f.name)}</div>
         ${p.type === "carousel" ? "" : `<label>Film on ✎</label><input class="prop editable" type="date" data-p="film" value="${p.film}">`}
         <label>Edit on ✎</label><input class="prop editable" type="date" data-p="edit" value="${p.edit}">
         <label>Purpose ✎</label><select class="prop editable" data-p="purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}" ${p.purpose === k ? "selected" : ""}>${v.label}</option>`).join("")}</select>
-        <label>Status ✎</label><select class="prop editable" data-p="status">${["Idea", "Filmed", "Edited", "Posted"].map(x => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select>
         <label>Post to ✎</label><div class="v where" id="where">${PLATFORMS.map(pl => { const st = p.where[pl] || "off";
           return `<button class="wchip ${st}" data-cyc="${esc(pl)}">${platIcon(pl, st === "done" ? "done" : "plan")} ${esc(pl)}${st === "done" ? " ✓" : ""}</button>`; }).join("")}</div>
       </div>
-      <p class="hint" style="margin:-8px 0 0">Tap a platform: not posting → posting → posted ✓</p>
-      <div class="sec"><h3>Make it</h3>${stepsHTML(p)}</div>
-      <div class="sec"><h3>Notes</h3><textarea class="box" data-p="notes" placeholder="Links, audio, B-roll ideas…">${esc(p.notes)}</textarea></div>
+      <textarea class="box" data-p="notes" placeholder="Notes: links, audio, ideas…">${esc(p.notes)}</textarea>
+      </details>
     </div>`;
   $("drawer").hidden = false; $("scrim").hidden = false;
   const d = $("drawer"), body = d.querySelector(".drawer-body");
+  const open = body.querySelector(".ps-more");
+  if (openPost._more) open.open = true;
+  open.ontoggle = () => openPost._more = open.open;
   const again = () => { const y = body.scrollTop; refreshScreen(); openPost(p.id); $("drawer").querySelector(".drawer-body").scrollTop = y; };
   wirePost(body, p, again);
   body.querySelectorAll("[data-p]").forEach(el => {
     el.oninput = () => { if (el.tagName === "TEXTAREA") { p[el.dataset.p] = el.value; save(); } };
-    el.onchange = () => {
-      const k = el.dataset.p; p[k] = el.value;
-      if (k === "purpose") p.cta = ctaFor(p.purpose, p.topic);
-      save(); again();
-    };
+    el.onchange = () => { const k = el.dataset.p; p[k] = el.value; if (k === "purpose") p.cta = ctaFor(p.purpose, p.topic); save(); again(); };
   });
   $("where").onclick = e => {
     const b = e.target.closest("[data-cyc]"); if (!b) return;
     const pl = b.dataset.cyc, st = p.where[pl] || "off", nx = { off: "plan", plan: "done", done: "off" }[st];
     if (nx === "off") delete p.where[pl]; else p.where[pl] = nx;
-    const v = Object.values(p.where);
-    if (v.length && v.every(x => x === "done")) p.status = "Posted"; else if (p.status === "Posted") p.status = "Edited";
     save(); again();
   };
   $("dClose").onclick = closePost;
@@ -3206,6 +3229,176 @@ function wire(s) {
     answer(s, v, v);
   };
   const up = $("updates"); if (up) up.onchange = e => A.updates = e.target.checked;
+}
+
+/* ---------- idea library: easy, proven post formats (content pillars + slideshow research) ----------
+   Each idea = a ready-to-make post: the hook, what goes on each slide / in each part, why it works,
+   what you need and roughly how long it takes. {P} = pillar or subtopic, filled per post. */
+const sl = (t, ph, role = "point") => ({ role, t: t || "", ph });
+const IDEAS = {
+  carousel: [
+    { key: "wishknew", name: "5 things I wish I knew", purpose: "educational", mins: 20,
+      hook: c => `5 things I wish I knew before starting ${c.P}`,
+      slides: c => [sl("Thing 1:", "Your best lesson goes here. Slide 2 decides if people keep swiping."), sl("Thing 2:", "One lesson, one short line"), sl("Thing 3:", "One lesson, one short line"), sl("Thing 4:", "One lesson, one short line"), sl("Thing 5:", "The one that surprised you most")],
+      why: "Lists get saved and shared. People swipe to the end to see all 5.", need: "5 lessons from your own experience. Your phone notes are enough." },
+    { key: "myths", name: "Myth vs truth", purpose: "educational", mins: 20, needs: "disagree",
+      hook: c => `${cap(c.P)} myths I used to believe`,
+      slides: c => [sl(`Myth: ${c.disagree}`, "The myth"), sl("Truth:", "What's actually true, in your words"), sl("Myth:", "Another thing people believe"), sl("Truth:", "What's actually true"), sl("What I do instead:", "Your simple rule now")],
+      why: "Myth-busting makes people stop and check if they believed it too, so they save it.", need: "2–3 myths you hear a lot, and what's really true." },
+    { key: "mistakes", name: "Mistakes I made", purpose: "educational", mins: 20,
+      hook: c => `Mistakes I made with ${c.P} so you don't have to`,
+      slides: c => [sl("Mistake 1:", "Something you did wrong at the start"), sl("Mistake 2:", "One line"), sl("Mistake 3:", "One line"), sl("What I do now:", "The fix, in one line")],
+      why: "Honest mistakes build trust fast, and beginners save them as a warning.", need: "3 mistakes you made. Real ones work best." },
+    { key: "everyday", name: "What I use every day", purpose: "bts", mins: 15,
+      hook: c => c.who ? `What I use every day as ${c.who}` : `What I use every day for ${c.P}`,
+      slides: c => [sl("", "Thing 1 + why you love it, one line"), sl("", "Thing 2 + why"), sl("", "Thing 3 + why"), sl("", "Thing 4 + why"), sl("", "Thing 5 + why")],
+      why: "People love seeing real setups. Easy to make with photos you already have.", need: "Photos of 5 things you actually use (one per slide)." },
+    { key: "hottake", name: "Hot take, explained", purpose: "community", mins: 15, needs: "believe",
+      hook: c => `Unpopular opinion: ${c.believe}.`,
+      slides: c => [sl("Why I think this:", "Your reason, from your own life"), sl("What people get wrong:", "The common belief"), sl("What to do instead:", "One simple step"), sl("Agree or disagree?", "Ask them to comment", "end")],
+      why: "Opinions start comments, and comments push your post to more people.", need: "Just your take. You already wrote it in the quiz." },
+    { key: "beginnerpro", name: "Beginner vs pro", purpose: "educational", mins: 20,
+      hook: c => `Beginner vs pro: ${c.P} edition`,
+      slides: c => [sl("Beginner:", "What beginners do"), sl("Pro:", "What pros do instead"), sl("Beginner:", "Another habit"), sl("Pro:", "The better version"), sl("Which one are you?", "Ask them", "end")],
+      why: "Side-by-side comparisons are easy to read and people tag friends in them.", need: "2–3 habits beginners have, and the better version." },
+    { key: "typesof", name: "Types of people", purpose: "virality", mins: 15,
+      hook: c => `Types of people in ${c.P}`,
+      slides: c => [sl("The one who…", "One type + a funny line"), sl("The one who…", "Another type"), sl("The one who…", "Another type"), sl("The one who…", "The most relatable one"), sl("Which one are you?", "End on your funniest one", "end")],
+      why: "Relatable lists get sent to friends. That's how new people find you.", need: "4–5 types of people everyone in your niche knows." },
+    { key: "cheatsheet", name: "Cheat sheet", purpose: "educational", mins: 25,
+      hook: c => `${cap(c.P)} cheat sheet (screenshot this)`,
+      slides: c => [sl("", "Tip or rule 1"), sl("", "Tip or rule 2"), sl("", "Tip or rule 3"), sl("", "Tip or rule 4")],
+      why: "'Screenshot this' posts get saved a lot, and saves tell the app your post is useful.", need: "4 quick tips, rules or steps people forget." }
+  ],
+  lowEffort: [
+    { key: "nobodytells", name: "Things nobody tells you", purpose: "virality", mins: 10, fmt: "singleBroll",
+      hook: c => `Things nobody tells you about ${c.P}:`,
+      parts: c => ({ 0: "A 7–10s clip of you doing your thing", 2: "Your list goes in the caption: 1… 2… 3…" }),
+      why: "Relatable text on a simple clip. No talking, no editing skills needed.", need: "One 7–10 second clip, and 3 things for the caption." },
+    { key: "pov", name: "POV", purpose: "virality", mins: 10, fmt: "singleBroll",
+      hook: c => c.untalked ? `POV: nobody talks about ${c.untalked}` : `POV: you finally started ${c.P}`,
+      parts: c => ({ 0: "A clip that matches the feeling: walking, setting up, a slow zoom" }),
+      why: "POVs let people see themselves in your post. They're quick to make and easy to share.", need: "One clip and one line of text." },
+    { key: "opinion", name: "Unpopular opinion", purpose: "virality", mins: 10, fmt: "singleBroll", needs: "believe",
+      hook: c => `Unpopular opinion: ${c.believe}.`,
+      parts: c => ({ 0: "You looking at the camera, or doing your thing" }),
+      why: "A bold line on screen makes people stop and comment.", need: "One clip. The text is your take from the quiz." },
+    { key: "dayinlife", name: "A day in my life", purpose: "bts", mins: 15, fmt: "singleBroll",
+      hook: c => c.who ? `A day in my life as ${c.who}` : `A day in my life (${c.P} edition)`,
+      parts: c => ({ 0: "5–8 short clips through your day, 1–2 seconds each" }),
+      why: "People follow people. Day-in-the-life posts make them feel like they know you.", need: "5–8 short clips you film during a normal day." },
+    { key: "recap", name: "My week in 10 seconds", purpose: "bts", mins: 10, fmt: "singleBroll",
+      hook: c => `My week of ${c.P}, in 10 seconds`,
+      parts: c => ({ 0: "6–10 photos or clips from this week, cut to a trending sound" }),
+      why: "Recap dumps are the easiest posts there are, and they show you're consistent.", need: "6–10 photos or clips from your camera roll." },
+    { key: "rating", name: "Rating things", purpose: "virality", mins: 15, fmt: "singleBroll",
+      hook: c => `Rating ${c.P} things until one breaks me`,
+      parts: c => ({ 0: "Quick clips of 4–5 things, each with a score on screen" }),
+      why: "Ratings make people argue in the comments about your scores.", need: "4–5 things to rate, a clip of each." }
+  ],
+  talking: [
+    { key: "takeexplained", name: "My take, explained", purpose: "community", mins: 15, fmt: "valueTalking", needs: "believe",
+      hook: c => `I'll say it: ${c.believe}.`,
+      parts: c => ({ 0: "When you realized this, in 1–2 sentences", 1: { t: cap(c.believe) + "." }, 2: "Ask them: do you agree?" }),
+      why: "Your opinion is something nobody else can copy. It's what makes people follow you.", need: "Your phone, a window for light, 1 minute." },
+    { key: "mythbust", name: "Stop believing this", purpose: "educational", mins: 15, fmt: "valueTalking", needs: "disagree",
+      hook: c => `Stop believing ${c.disagree}.`,
+      parts: c => ({ 0: "Why people believe it", 1: "What's actually true, and how you know", 2: "One thing to try instead" }),
+      why: "Calling out a myth makes people listen to the end to hear why.", need: "Your phone and 1 minute of talking." },
+    { key: "startover", name: "If I started today", purpose: "educational", mins: 15, fmt: "numberedTalking",
+      hook: c => `If I started ${c.P} today, here's exactly what I'd do`,
+      parts: c => ({ 0: "What you got wrong at the start", 1: "Step 1", 2: "Step 2", 3: "Step 3" }),
+      why: "People save roadmaps. It positions you as someone a few steps ahead.", need: "3 steps you'd follow if you started over." },
+    { key: "tips3", name: "3 tips I actually use", purpose: "educational", mins: 15, fmt: "numberedTalking",
+      hook: c => `3 ${c.P} tips I actually use`,
+      parts: c => ({ 1: "Tip 1, the best one first", 2: "Tip 2", 3: "Tip 3" }),
+      why: "Short, numbered tips are easy to follow and easy to save.", need: "3 tips you really use." },
+    { key: "untalked", name: "Nobody talks about this", purpose: "community", mins: 15, fmt: "valueTalking", needs: "untalked",
+      hook: c => `Nobody talks about ${c.untalked}.`,
+      parts: c => ({ 0: "When you noticed this", 1: "Why it matters", 2: "Ask if they've felt it too" }),
+      why: "Saying the quiet part out loud makes people feel seen, so they comment and follow.", need: "Your phone and 1 minute." },
+    { key: "qna", name: "Answering a question", purpose: "community", mins: 10, fmt: "valueTalking",
+      hook: c => `The question I get most about ${c.P}`,
+      parts: c => ({ 0: "The question", 1: "Your honest answer", 2: "Ask them for the next question" }),
+      why: "Answering questions shows you're helpful and gives you endless ideas.", need: "One question people ask you, even a friend counts." }
+  ],
+  story: [
+    { key: "beforeafter", name: "Before and after", purpose: "virality", mins: 20, fmt: "silentFilm", needs: "story",
+      hook: c => `Last year: ${c.old}.`,
+      parts: c => ({ 0: { t: `Last year: ${c.old}.` }, 1: "Until I… (the turning point)", 2: { t: `Now: ${c.now}.` } }),
+      why: "Transformation stories are the most shared posts there are. People watch to see the after.", need: "Old photos for the before, new clips for now." },
+    { key: "younger", name: "Letter to younger me", purpose: "community", mins: 15, fmt: "voiceover",
+      hook: c => `Things I'd tell myself when I started ${c.P}`,
+      parts: c => ({ 0: "Where you were back then", 1: "What you'd tell yourself", 2: "Where you are now" }),
+      why: "Advice to your younger self feels personal and helpful at the same time.", need: "A few photos or clips, and a voiceover." },
+    { key: "day1", name: "Day 1 of…", purpose: "bts", mins: 10, fmt: "voiceover", needs: "working",
+      hook: c => `Day 1 of ${c.working}.`,
+      parts: c => ({ 0: "Why you're starting", 1: "What you're doing today", 2: "Ask them to follow along" }),
+      why: "A 'Day 1' starts a series. People follow to see how it goes.", need: "A few clips of today." },
+    { key: "clicked", name: "The moment it clicked", purpose: "community", mins: 15, fmt: "voiceover",
+      hook: c => `The moment ${c.P} finally clicked for me`,
+      parts: c => ({ 0: "Before it clicked", 1: "The moment", 2: "What changed after" }),
+      why: "Turning points are the heart of a good story. People stay for the 'and then'.", need: "Clips or photos from before and now." }
+  ]
+};
+// the very first post: easy, low pressure
+const FIRST_POST_TIPS = ["It won't be perfect. Post it anyway.", "Almost nobody is watching yet. That's freedom, not pressure.", "Done in 15 minutes beats perfect in 3 weeks.", "Your 10th post will be better than your 1st. You only get there by posting this one."];
+function introIdea(type) {
+  const base = { key: "intro", name: "Your first post: say hi", purpose: "community", mins: 10,
+    why: "Your first post just tells people who you are and what you'll post. That's it.", need: "Your phone, 10 minutes, and no overthinking." };
+  if (type === "carousel") return { ...base, hook: c => `Hi, I'm ${c.name || "new here"}! Here's what I'll be posting about`,
+    slides: c => [sl(c.who ? `I'm ${c.who}.` : "", "Who you are, in one line"), sl(`I post about ${joinAnd(c.pillars)}.`, "What you'll post about"), sl("Why I'm starting:", "One honest line"), sl("Follow along if that's you too.", "", "end")] };
+  if (type === "talking") return { ...base, fmt: "valueTalking", hook: c => `Hi, I'm ${c.name || "new here"}. This is my first post.`,
+    parts: c => ({ 0: c.who ? { t: `I'm ${c.who}.` } : "Who you are", 1: { t: `Here I'll post about ${joinAnd(c.pillars)}.` }, 2: { t: "Follow along if that's you too." } }) };
+  return { ...base, fmt: type === "story" ? "voiceover" : "singleBroll", hook: c => `Day 1 of posting about ${joinAnd(c.pillars)}.`,
+    parts: c => type === "story" ? ({ 0: "Why you're starting", 1: { t: `I'll be posting about ${joinAnd(c.pillars)}.` }, 2: { t: "Follow along." } }) : ({ 0: "Any clip of you: setting up your phone, walking, your desk" }) };
+}
+
+// give every post a ready-to-make idea that fits its type and the person's answers
+function ideaPass(posts) {
+  const turn = {};
+  const sorted = posts.slice().sort((a, b) => a.date.localeCompare(b.date) || toMin(a.at || A.postAt) - toMin(b.at || A.postAt));
+  sorted.forEach((p, i) => {
+    const pillar = (p.topic || "").split(" · ")[0], sub = (p.topic || "").split(" · ")[1];
+    const tk = A.takes[pillar] || A.takes[A.topics[0]] || {};
+    const c = { P: lowFirst(sub || (["My story", "Building in public"].includes(pillar) ? A.topics[0] : pillar) || "this"), who: whoAmI(), name: A.name,
+      believe: tk.believe ? phrase(tk.believe) : "", disagree: tk.disagree ? phrase(tk.disagree) : "", untalked: tk.untalked ? phrase(tk.untalked) : "",
+      old: A.oldMe ? phrase(A.oldMe) : "", now: A.newMe ? phrase(A.newMe) : "", working: phrase((A.workingList || [])[i % Math.max(1, (A.workingList || []).length)] || A.working || ""),
+      pillars: A.topics.filter(Boolean).map(lowFirst) };
+    const ok = d => !d.needs || (d.needs === "story" ? c.old && c.now : c[d.needs]);
+    let idea;
+    if (i === 0) idea = introIdea(p.type);
+    else {
+      const list = IDEAS[p.type].filter(ok);
+      turn[p.type] = (turn[p.type] || 0) + 1;
+      idea = list[(turn[p.type] - 1) % list.length];
+    }
+    applyIdea(p, idea, c);
+  });
+}
+function applyIdea(p, idea, c) {
+  p.idea = idea.key; p.ideaName = idea.name; p.why = idea.why; p.need = idea.need; p.mins = idea.mins; p.first = idea.key === "intro";
+  p.hook = idea.hook(c); p.purpose = p.type === "lowEffort" && idea.key !== "intro" ? "virality" : idea.purpose;
+  p.cta = ctaFor(p.purpose, p.topic.split(" · ")[0]);
+  p.ctx = c;
+  if (p.type === "carousel") {
+    p.fmt = "numberedCarousel";
+    p.slides = [{ role: "cover", t: p.hook, ph: "Your hook" }, ...idea.slides(c)];
+    if (p.purpose !== "virality" && p.slides[p.slides.length - 1].role !== "end" && p.cta) p.slides.push({ role: "end", t: p.cta, ph: "Your CTA" });
+  } else {
+    p.fmt = idea.fmt || p.fmt; p.slides = null;
+    const s = F[p.fmt].slots, parts = idea.parts ? idea.parts(c) : {};
+    p.slots = {}; p.ph = {};
+    s.forEach((l, j) => { const v = parts[j]; p.slots[l] = v && typeof v === "object" ? v.t : ""; if (typeof v === "string") p.ph[l] = v; });
+    if (p.fmt === "singleBroll") p.slots[s[1]] = p.hook;
+  }
+}
+function swapIdea(p) {
+  const list = (p.first ? [] : IDEAS[p.type]).filter(d => !d.needs || (d.needs === "story" ? p.ctx?.old && p.ctx?.now : p.ctx?.[d.needs]));
+  if (!list.length) return false;
+  const i = list.findIndex(d => d.key === p.idea);
+  applyIdea(p, list[(i + 1) % list.length], p.ctx || {});
+  return true;
 }
 
 /* ---------- start ---------- */
