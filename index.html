@@ -2631,7 +2631,12 @@ function printBook() {
 }
 
 /* ---------- tap-to-pick suggestions, so people barely have to type ---------- */
-const IAM_SUG = ["a student", "a 9–5 worker", "a remote worker", "a freelancer", "a small business owner", "a mom", "a creator", "a career shifter"];
+const IAM_SUG = ["a student", "a 9–5 worker", "a remote worker", "a freelancer", "a small business owner", "a mom", "a creator", "a career shifter",
+  // behind "Show more"
+  "a college student", "a fresh grad", "an office worker", "a nurse", "a healthcare worker", "a teacher", "a virtual assistant", "an OFW",
+  "a developer", "a designer", "a writer", "a photographer", "an artist", "a musician", "a gamer", "an athlete", "a gym lover",
+  "a dad", "a working mom", "a stay-at-home parent", "a pet parent", "a plant parent", "a bookworm", "a foodie", "a traveler",
+  "a homebody", "an introvert", "a coach", "a beginner", "in my 20s", "in my 30s", "in my 40s"];
 const BIZ_SUG = ["café", "bakery", "clothing brand", "beauty brand", "online shop", "salon", "coach or consultant", "app or software"];
 const PAGE_SUG = ["productivity", "aesthetic lifestyle", "quotes and motivation", "recipes", "money tips", "study tips", "home decor", "AI tools"];
 const SUGGEST = {
@@ -2768,7 +2773,7 @@ function flow() {
       options: [...new Set(["students", "young professionals", "moms", "beginners", "small business owners", ...(A.pageForList || [])])].map(x => [x, x]), get: () => A.pageForList || [], set: v => { A.pageForList = v; A.pageFor = joinAnd(v); } });
   } else if (A.forWhat) {
     N({ id: "iam", part: 1, say: "Love it. Which ones sound like you? I'm…", type: "multi", own: "Or write your own", min: 1,
-      options: [...new Set([...IAM_SUG, ...(A.iamList || [])])].map(x => [x, x]), get: () => A.iamList || [], set: v => { A.iamList = v; A.iam = joinAnd(v); } });
+      more: 8, options: [...new Set([...IAM_SUG, ...(A.iamList || [])])].map(x => [x, x]), get: () => A.iamList || [], set: v => { A.iamList = v; A.iam = joinAnd(v); } });
   }
   if (A.forWhat) N({ id: "platforms", part: 1, say: "Where will you post? Pick all that apply.", type: "multi", options: PLATFORMS.map(p => [p, p]), min: 1,
     get: () => A.platforms, set: v => A.platforms = v });
@@ -2881,8 +2886,9 @@ function renderIntro() {
 function widget(s) {
   if (s.type === "chips") return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug" data-pick="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
   if (s.type === "multi") { const cur = s.get() || [];
-    const opts = s.more && !A.showAllNiches ? s.options.filter((o, i) => i < s.more || cur.includes(o[0])) : s.options;
-    const moreBtn = s.more && !A.showAllNiches ? `<button class="sug more" data-showmore>+ Show more</button>` : "";
+    const all = (A.showMore || {})[s.id];
+    const opts = s.more && !all ? s.options.filter((o, i) => i < s.more || cur.includes(o[0])) : s.options;
+    const moreBtn = s.more && !all ? `<button class="sug more" data-showmore>+ Show more</button>` : "";
     return `<div class="sugs">${opts.map(([v, l]) => `<button class="sug ${cur.includes(v) ? "on" : ""}" data-multi="${esc(v)}">${cur.includes(v) ? "✓ " : ""}${esc(l)}</button>`).join("")}${moreBtn}</div>
       ${s.own ? `<form class="ownrow" data-own><input id="ownIn" placeholder="${esc(s.own)}" enterkeyhint="done"><button class="ownadd" aria-label="Add">+</button></form>` : ""}
       <div class="row-btns">${s.skip ? `<button class="btn" data-skip>Skip</button>` : ""}<button class="okbtn" data-done>Done ✓</button></div>`; }
@@ -2918,7 +2924,7 @@ function wire(s) {
     if (t.dataset.edit) { const steps = flow(), i = steps.findIndex(x => x.id === t.dataset.edit); steps.slice(i).forEach(x => delete A.chat[x.id]); viewPart = steps[i].part; save(); return render(); }
     if (!s) return;
     if (t.dataset.pick != null) { const o = s.options ? s.options.find(x => x[0] === t.dataset.pick) : [t.dataset.pick, t.dataset.pick]; return answer(s, o[0], o[1]); }
-    if (t.dataset.showmore != null) { A.showAllNiches = true; return render(); }
+    if (t.dataset.showmore != null) { A.showMore = { ...(A.showMore || {}), [s.id]: true }; return render(); }
     if (t.dataset.multi != null) {
       const v = t.dataset.multi, cur = s.get() || [];
       if (!cur.includes(v) && s.max && cur.length >= s.max) { $("err").textContent = `Up to ${s.max}.`; return; }
