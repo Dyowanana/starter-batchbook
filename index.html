@@ -208,6 +208,39 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .subin:focus { border-style: solid !important; border-color: #1E1B2E !important; background: #fff !important; }
 .datein { cursor: pointer; }
 .tim { height: 34px; border: 2px solid var(--line2); border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 700; padding: 0 6px; }
+/* chat inside each part card */
+.chatlog { display: flex; flex-direction: column; gap: 8px; }
+.msg { max-width: 88%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.4; }
+.msg.fresh, .chatlog > .sugs:last-child, .chatlog > .fresh-w { animation: in .25s ease both; }
+.msg.bot { align-self: flex-start; background: var(--tint, #F5F1EA); border-bottom-left-radius: 6px; color: var(--ink); font-weight: 500; }
+.msg.me { align-self: flex-end; background: var(--ink); color: var(--paper); border: 0; border-bottom-right-radius: 6px; text-align: left; font: inherit; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.msg.me .pen { opacity: .55; font-size: 13px; }
+.msg.me:hover .pen { opacity: 1; }
+.msg.typing { display: inline-flex; gap: 4px; padding: 14px 16px; }
+.msg.typing i { width: 7px; height: 7px; border-radius: 50%; background: #8A8396; animation: dot 1s infinite; }
+.msg.typing i:nth-child(2) { animation-delay: .15s; } .msg.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+.sugs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 2px; }
+.sug { border: 2px solid var(--line2); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; font-weight: 600; text-align: left; transition: transform .12s, border-color .12s; }
+.sug:hover { border-color: var(--ink); }
+.sug:active { transform: scale(.97); }
+.sug.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ownrow { display: flex; gap: 8px; align-items: center; background: var(--paper); border: 2px solid var(--line2); border-radius: 999px; padding: 4px 4px 4px 14px; }
+.ownrow:focus-within { border-color: var(--ink); }
+.ownrow input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--ink); padding: 8px 0; }
+.ownadd { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper); font-size: 18px; font-weight: 700; }
+.row-btns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.row-btns .btn { padding: 9px 16px; border-radius: 999px; }
+.okbtn { border: 0; border-radius: 999px; background: var(--accent2, #1E1B2E); color: #fff; padding: 10px 18px; font-weight: 700; font: inherit; font-weight: 700; }
+.incard { background: var(--tint, #F5F1EA); border-radius: 18px; padding: 12px; display: grid; gap: 10px; }
+.incard .timerow, .incard .promise { background: var(--paper); }
+.chat-hint { text-align: center; margin: 0; font-size: 12px; }
+.card .nav .btn.primary { flex: 1; }
+.card.rays .msg.bot { background: rgba(255,255,255,.18); color: #FFFDF8; }
+.card.rays .msg.me { background: #FFFDF8; color: #1E1B2E; }
+.card.rays .ownrow { background: #FFFDF8; border-color: transparent; }
+.card.rays .ownadd { background: #FDE047; color: #1E1B2E; }
+.card.rays .chat-hint { color: rgba(255,253,248,.8); }
 /* stop anything from pushing the card wider than the phone */
 .card, .step, .step > *, .fill, .tiles, .timerow, .promise { min-width: 0; }
 .fill .in, .topic-row .in { min-width: 0; }
@@ -1598,7 +1631,9 @@ function validate(s) {
   return "";
 }
 
+// (old one-question-per-screen flow; the chat-in-card flow below handles clicks now)
 $("stepBox").addEventListener("click", async e => {
+  if (!window.__oldFlow) return;
   const go = e.target.dataset?.go; if (!go) return;
   const s = STEPS[stepI];
   if (go === "back") {
@@ -1858,7 +1893,7 @@ const lowFirst = t => /^(I\b|I'|[A-Z]{2,})/.test(t) ? t : t.charAt(0).toLowerCas
 const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 const endP = t => /[.!?…:"”]$/.test(t) ? t : t + ".";
 const phrase = t => lowFirst(clean(t));
-const topicOf = ang => ang.sub || (["My story", "Building in public"].includes(ang.topic) ? (A.topics[0] || "") : ang.topic);
+const topicOf = ang => lowFirst(ang.sub || (["My story", "Building in public"].includes(ang.topic) ? (A.topics[0] || "") : ang.topic));
 function fill(hook, text) {
   const t = phrase(text);
   let out = hook;
@@ -1877,7 +1912,7 @@ function mainPoint(ang) {
 
 // "gym" → "Follow for more gym tips", "planning my week" → "Follow for more on planning my week"
 function followLine(topic) {
-  const t = (topic || A.topics[0] || "").trim().replace(/[.!]+$/, "");
+  const t = lowFirst((topic || A.topics[0] || "").trim().replace(/[.!]+$/, ""));
   if (!t || ["My story", "Building in public"].includes(t)) return "Follow to see where this goes";
   const phrase = /\b(my|your|our|how|why|what)\b/i.test(t) || t.split(/\s+/).length > 3;
   return phrase ? `Follow for more on ${t}` : `Follow for more ${t} tips`;
@@ -2306,7 +2341,7 @@ const SLOT = {
 };
 function fillBank(h, ang) {
   const rawTopic = ang.sub || (ang.topic || "").split(" · ").pop();
-  const baseTopic = rawTopic && !["My story", "Building in public"].includes(rawTopic) ? rawTopic : (A.topics[0] || "");
+  const baseTopic = lowFirst(rawTopic && !["My story", "Building in public"].includes(rawTopic) ? rawTopic : (A.topics[0] || ""));
   const who = whoAmI().replace(/^(a|an)\s+/i, "");
   // each kind of answer only goes into blanks where it reads right
   // hooks that argue AGAINST the blank ("I can't stand people who say ___") take the thing they disagree with
@@ -2591,7 +2626,290 @@ function printBook() {
   window.print();
 }
 
+/* ---------- tap-to-pick suggestions, so people barely have to type ---------- */
+const IAM_SUG = ["a student", "a 9–5 worker", "a remote worker", "a freelancer", "a small business owner", "a mom", "a creator", "a career shifter"];
+const BIZ_SUG = ["café", "bakery", "clothing brand", "beauty brand", "online shop", "salon", "coach or consultant", "app or software"];
+const PAGE_SUG = ["productivity", "aesthetic lifestyle", "quotes and motivation", "recipes", "money tips", "study tips", "home decor", "AI tools"];
+const SUGGEST = {
+  "Fashion": { alias: /fashion|outfit|style|ootd|clothes/i, subs: ["ootd", "fashion hacks", "fashion finds", "capsule wardrobe", "styling one piece 3 ways"],
+    believe: ["you don't need expensive clothes to look put together", "fit matters more than brand", "you should dress for the life you have now"],
+    disagree: ["you need a new outfit for every post", "trends are for everyone", "you need a big closet to have style"],
+    untalked: ["how much fast fashion ends up in landfills", "how hard it is to shop for your real body", "outfit repeating is actually smart"] },
+  "Fitness": { alias: /fit|gym|workout|exercise|pilates|run/i, subs: ["workout routines", "gym for beginners", "what I eat in a day", "progress updates", "home workouts"],
+    believe: ["30 minutes is enough if you're consistent", "rest days are part of the plan", "strength training is for everyone"],
+    disagree: ["you need 2 hours at the gym to see results", "you have to be motivated to work out", "cardio is the only way to lose weight"],
+    untalked: ["how awkward your first month at the gym feels", "how much sleep affects your progress", "gym anxiety"] },
+  "Food": { alias: /food|cook|recipe|bak|meal/i, subs: ["easy recipes", "meal prep", "budget meals", "what I eat in a day", "food spots"],
+    believe: ["cooking at home doesn't have to take long", "simple food is still good food", "meal prep saves your week"],
+    disagree: ["you need fancy ingredients to cook well", "healthy food has to be boring", "baking is too hard for beginners"],
+    untalked: ["how much money takeout really costs", "how to cook for one", "cooking when you're tired"] },
+  "Beauty": { alias: /beauty|skin|makeup|hair|nail/i, subs: ["skincare routine", "makeup tips", "product reviews", "hair care", "budget dupes"],
+    believe: ["a simple routine beats a 10-step one", "sunscreen is the best anti-aging product", "you don't need expensive products"],
+    disagree: ["more products means better skin", "you need makeup to look put together", "glass skin is realistic for everyone"],
+    untalked: ["how long skincare actually takes to work", "how filters change what 'normal' skin looks like", "skin picking"] },
+  "Productivity": { alias: /product|plan|routine|habit|organi|time/i, subs: ["planning my week", "morning routine", "habits", "tools I use", "study with me"],
+    believe: ["a messy plan beats no plan", "you don't need motivation to start", "rest is part of being productive"],
+    disagree: ["you need a perfect routine to be productive", "waking up at 5am is the secret", "busy means productive"],
+    untalked: ["how lonely working from home gets", "productivity guilt", "how much your phone steals your focus"] },
+  "Money": { alias: /money|financ|budget|sav|invest|side hustle/i, subs: ["budgeting", "saving tips", "side hustles", "money mistakes", "first salary tips"],
+    believe: ["small savings add up faster than you think", "a budget is a plan, not a punishment", "your first job should teach you money habits"],
+    disagree: ["you need a high salary to start saving", "budgeting means never having fun", "investing is only for rich people"],
+    untalked: ["how awkward it is to talk about money with friends", "lifestyle creep after a raise", "money anxiety"] },
+  "Travel": { alias: /travel|trip|explore|vacation/i, subs: ["budget travel", "itineraries", "packing tips", "hidden spots", "solo travel"],
+    believe: ["you can travel well on a budget", "slow travel beats rushing", "solo travel changes you"],
+    disagree: ["travel is only for rich people", "you need to see everything in one trip", "you need a travel buddy"],
+    untalked: ["post-trip blues", "how tiring travel actually is", "traveling with anxiety"] },
+  "Business": { alias: /business|entrepreneur|startup|brand|shop|sell/i, subs: ["behind the scenes", "lessons learned", "how I started", "marketing tips", "customer stories"],
+    believe: ["you can start small and still grow", "your first customers teach you the most", "consistency beats going viral"],
+    disagree: ["you need a lot of money to start a business", "you have to be on every platform", "a perfect logo comes first"],
+    untalked: ["how lonely running a business can be", "the months with zero sales", "imposter syndrome as a founder"] },
+  "Content creation": { alias: /content|creator|social|post|video|tiktok|instagram/i, subs: ["content tips", "behind the scenes", "editing tips", "growth updates", "hooks"],
+    believe: ["your first 100 posts are practice", "you don't need a fancy camera", "consistency beats going viral once"],
+    disagree: ["you need a big following to make money", "you have to post every day", "you need to show your face to grow"],
+    untalked: ["how much time one video actually takes", "creator burnout", "posting when nobody's watching yet"] },
+  "Self-growth": { alias: /self|growth|mindset|motivat|confiden|journal/i, subs: ["mindset", "journaling", "confidence", "habits", "lessons I learned"],
+    believe: ["small habits change your life", "it's okay to start over", "you're allowed to outgrow people"],
+    disagree: ["you need to have it all figured out by 25", "self-care is selfish", "discipline means never resting"],
+    untalked: ["how lonely growing can feel", "starting over in your 20s", "comparing yourself online"] },
+  "Wellness": { alias: /well|mental|health|sleep|yoga|calm/i, subs: ["self-care", "mental health", "sleep routine", "slow living", "wellness habits"],
+    believe: ["rest is productive", "you can't pour from an empty cup", "small check-ins matter"],
+    disagree: ["wellness has to be expensive", "you should always be positive", "self-care is just bubble baths"],
+    untalked: ["burnout in your 20s", "how hard rest feels when you're used to hustling", "high-functioning anxiety"] },
+  "Study": { alias: /study|school|student|college|exam|learn/i, subs: ["study tips", "study with me", "exam prep", "note-taking", "student life"],
+    believe: ["studying smarter beats studying longer", "breaks help you remember more", "you don't need perfect notes"],
+    disagree: ["all-nighters work", "you need to study 10 hours a day", "grades decide your future"],
+    untalked: ["burnout in college", "how lonely online classes can be", "studying while working"] },
+  "Home": { alias: /home|decor|interior|clean|apartment|room/i, subs: ["room makeovers", "cleaning routines", "budget decor", "organizing", "small space tips"],
+    believe: ["a cozy home doesn't have to cost much", "a clean space clears your head", "decorate slowly"],
+    disagree: ["you need to buy new things to love your space", "small spaces can't look good", "minimalism is the only good style"],
+    untalked: ["how much clutter affects your mood", "renting and still making it yours", "cleaning when you're depressed"] },
+  "Parenting": { alias: /parent|mom|dad|kid|baby|family/i, subs: ["mom life", "kid activities", "routines", "honest parenting", "family meals"],
+    believe: ["there's no perfect parent", "kids need you present, not perfect", "it's okay to ask for help"],
+    disagree: ["you have to do it all yourself", "screen time makes you a bad parent", "moms should lose themselves"],
+    untalked: ["mom guilt", "how lonely early motherhood is", "losing yourself after kids"] },
+  "Tech & AI": { alias: /tech|ai|app|software|gadget|tool/i, subs: ["AI tools", "app reviews", "tech tips", "productivity apps", "setups"],
+    believe: ["AI won't replace you, but someone using it might", "the right tool saves hours a week", "you don't need to be techy to use AI"],
+    disagree: ["AI is only for coders", "you need the newest phone", "tech is too complicated to learn"],
+    untalked: ["how much time small automations save", "AI tools that are actually free", "tech overwhelm"] }
+};
+const STORY_SUG = {
+  oldMe: ["saying yes to everything", "starting things and never finishing", "comparing myself to everyone online", "waiting to feel ready", "spending without a plan"],
+  newMe: ["protecting my time", "doing a little every day", "focusing on my own lane", "starting before I feel ready", "saving first, spending after"],
+  working: ["posting every day for 30 days", "getting fit", "building a side hustle", "a no-buy month", "reading 12 books this year"]
+};
+function sugFor(topic) {
+  const t = (topic || "").trim();
+  const hit = Object.entries(SUGGEST).find(([k, v]) => k.toLowerCase() === t.toLowerCase() || v.alias.test(t));
+  if (hit) return hit[1];
+  return { subs: ["tips", "mistakes", "my routine", "beginner guide", "behind the scenes"],
+    believe: [`anyone can get into ${t}`, `consistency matters more than talent in ${t}`, `you don't need to spend a lot on ${t}`],
+    disagree: [`you need to be an expert to talk about ${t}`, `${t} is only for certain people`, `you need fancy gear for ${t}`],
+    untalked: [`how overwhelming it is to start ${t}`, `the boring parts of ${t}`, `the mistakes everyone makes in ${t}`] };
+}
+const sugChips = (list, attr) => `<div class="sugs">${list.map(x => `<button type="button" class="sug" data-${attr}="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
+
+/* ---------- the quiz: one card per part, a short chat inside each card, tap-to-pick answers ---------- */
+A.chat = A.chat || {};
+A.subMap = A.subMap || {};
+const PRESET_TIME = {
+  weekends: { label: "Weekends", t: { ideas: { h: 1, days: [5], at: "10:00" }, plan: { h: 1, days: [5], at: "11:00" }, film: { h: 2, days: [5], at: "13:00" }, edit: { h: 2, days: [6], at: "10:00" } } },
+  weeknights: { label: "Weeknights", t: { ideas: { h: 0.5, days: [0], at: "20:00" }, plan: { h: 0.5, days: [0], at: "20:30" }, film: { h: 1, days: [1, 3], at: "19:00" }, edit: { h: 1, days: [2, 4], at: "19:00" } } },
+  daily: { label: "A little every day", t: { ideas: { h: 0.5, days: [0], at: "08:00" }, plan: { h: 1, days: [6], at: "18:00" }, film: { h: 0.5, days: [0, 1, 2, 3, 4], at: "18:00" }, edit: { h: 0.5, days: [0, 1, 2, 3, 4], at: "21:00" } } }
+};
+const PRESET_PROMISE = {
+  easy: { label: "Easy · 3 a week", p: { carousel: 1, lowEffort: 1, talking: 1, story: 0 } },
+  steady: { label: "Steady · 5 a week", p: { carousel: 1, lowEffort: 2, talking: 1, story: 1 } },
+  allin: { label: "All in · 7 a week", p: { carousel: 2, lowEffort: 2, talking: 2, story: 1 } }
+};
+const POST_AT = [["08:00", "Morning · 8 AM"], ["12:00", "Lunch · 12 PM"], ["19:00", "Evening · 7 PM"], ["21:00", "Night · 9 PM"]];
+const subsOf = t => A.subMap[t] || [];
+function syncSubs() { A.subs = A.topics.map(t => subsOf(t)); }
+
+function flow() {
+  const st = [];
+  const N = (o) => st.push(o);
+  // Part 1: establish you
+  N({ id: "for", part: 1, say: "Hey! What are you making content for?", type: "chips",
+    options: [["personal", "Personal brand"], ["business", "Business"], ["faceless", "Faceless page"]],
+    set: v => { A.forWhat = v; if (v === "faceless") { A.promise.lowEffort += A.promise.talking; A.promise.talking = 0; } } });
+  if (A.forWhat === "business") {
+    N({ id: "biz", part: 1, say: "What's your business called?", type: "text", ph: "Sweet Crumbs", set: v => A.biz = v });
+    N({ id: "bizHelp", part: 1, say: "What do you sell?", type: "text", sugs: BIZ_SUG, ph: "custom cakes", skip: true, set: v => A.bizHelp = v });
+  } else if (A.forWhat === "faceless") {
+    N({ id: "page", part: 1, say: "What's your page about?", type: "text", sugs: PAGE_SUG, ph: "cozy productivity", set: v => A.page = v });
+    N({ id: "pageFor", part: 1, say: "Who's it for?", type: "text", sugs: ["students", "young professionals", "moms", "beginners", "small business owners"], ph: "students", skip: true, set: v => A.pageFor = v });
+  } else if (A.forWhat) {
+    N({ id: "iam", part: 1, say: "Love it. Which one sounds like you? I'm…", type: "text", sugs: IAM_SUG, ph: "a remote worker in my 20s", set: v => A.iam = v });
+  }
+  if (A.forWhat) N({ id: "platforms", part: 1, say: "Where will you post? Pick all that apply.", type: "multi", options: PLATFORMS.map(p => [p, p]), min: 1,
+    get: () => A.platforms, set: v => A.platforms = v });
+  // Part 2: content pillars
+  N({ id: "pillars", part: 2, say: "What do you post about? Pick 1 to 5 pillars.", type: "multi", own: "Something else? Type it", max: 5, min: 1,
+    options: [...new Set([...Object.keys(SUGGEST), ...A.topics.filter(Boolean)])].map(k => [k, k]),
+    get: () => A.topics.filter(Boolean), set: v => { A.topics = v; syncSubs(); } });
+  A.topics.filter(Boolean).forEach((t, i) => N({ id: `subs${i}`, part: 2, say: `Subtopics for ${lowFirst(t)}? Tap any that fit. (optional)`, type: "multi", own: "Add your own", skip: true,
+    options: [...new Set([...sugFor(t).subs, ...subsOf(t)])].map(x => [x, x]), get: () => subsOf(t), set: v => { A.subMap[t] = v; syncSubs(); } }));
+  // Part 3: your voice
+  A.topics.filter(Boolean).forEach((t, i) => {
+    const k = () => (A.takes[t] = A.takes[t] || {}), s = sugFor(t);
+    N({ id: `believe${i}`, part: 3, say: `${i === 0 ? "Your take time. " : ""}On ${lowFirst(t)}: I totally believe that…`, type: "text", sugs: s.believe, skip: true, set: v => k().believe = v });
+    N({ id: `disagree${i}`, part: 3, say: "I disagree with people who think…", type: "text", sugs: s.disagree, skip: true, set: v => k().disagree = v });
+    const none = !(k().believe || "").trim() && !(k().disagree || "").trim();
+    N({ id: `untalked${i}`, part: 3, say: none ? "You skipped both, so pick this one: nobody talks about…" : "Nobody talks about…", type: "text", sugs: s.untalked, skip: !none, set: v => k().untalked = v });
+  });
+  if (A.forWhat !== "faceless") {
+    N({ id: "oldMe", part: 3, say: "Story time (skip if you want). Old me was always…", type: "text", sugs: STORY_SUG.oldMe, skip: true, set: v => A.oldMe = v });
+    if ((A.oldMe || "").trim()) N({ id: "newMe", part: 3, say: "And me now?", type: "text", sugs: STORY_SUG.newMe, set: v => A.newMe = v });
+    N({ id: "working", part: 3, say: "What are you working on right now?", type: "text", sugs: STORY_SUG.working, skip: true, set: v => A.working = v });
+  }
+  // Part 4: schedule
+  N({ id: "sched", part: 4, say: "When can you create? Pick one, you can fine-tune it after.", type: "chips",
+    options: [...Object.entries(PRESET_TIME).map(([k, v]) => [k, v.label]), ["custom", "I'll set it myself"]],
+    set: v => { if (PRESET_TIME[v]) A.time = JSON.parse(JSON.stringify(PRESET_TIME[v].t)); A.customTime = v === "custom"; } });
+  if (A.customTime) N({ id: "schedCard", part: 4, say: "Set your hours, start times and days.", type: "card", view: "time", summary: schedSummary });
+  // Part 5: cadence
+  N({ id: "promise", part: 5, say: "How often do you want to post?", type: "chips",
+    options: [...Object.entries(PRESET_PROMISE).map(([k, v]) => [k, v.label]), ["custom", "I'll pick the mix"]],
+    set: v => { if (PRESET_PROMISE[v]) { A.promise = { ...PRESET_PROMISE[v].p }; if (A.forWhat === "faceless") { A.promise.lowEffort += A.promise.talking; A.promise.talking = 0; } } A.customPromise = v === "custom"; } });
+  if (A.customPromise) N({ id: "promiseCard", part: 5, say: "How many of each, every week?", type: "card", view: "promise", summary: () => `${Object.values(A.promise).reduce((a, b) => a + b, 0)} posts a week` });
+  N({ id: "length", part: 5, say: "When do you start, and for how long?", type: "chips",
+    options: [["t1", "Tomorrow · 1 week"], ["t2", "Tomorrow · 2 weeks"], ["m2", "Next Monday · 2 weeks"], ["m4", "Next Monday · 4 weeks"]],
+    set: v => { const t = addDays(new Date(), 1), mon = addDays(new Date(), ((8 - new Date().getDay()) % 7) || 7);
+      const s = v[0] === "t" ? t : mon, w = +v[1]; A.start = iso(s); A.end = iso(addDays(s, w * 7 - 1)); } });
+  N({ id: "postAt", part: 5, say: "What time do you usually post?", type: "chips", options: POST_AT, set: v => A.postAt = v });
+  N({ id: "cta", part: 5, say: "What should viewers do after watching? Pick any. Viral posts won't get one, so they don't feel like an ad.", type: "multi", min: 1,
+    options: CTAS.map(c => [c.id, c.label]), get: () => A.ctas, set: v => A.ctas = v });
+  if (A.ctas.includes("link")) N({ id: "linkFor", part: 5, say: "What's the link in your bio for?", type: "text", sugs: ["my free guide", "my shop", "my newsletter", "booking a call"], set: v => A.linkFor = v });
+  // last step
+  N({ id: "name", part: 6, say: "Your first post is ready. What should I call you?", type: "text", ph: "Your first name", set: v => A.name = v });
+  N({ id: "email", part: 6, say: `Where should I send your batchbook${A.name ? ", " + A.name : ""}?`, type: "email", ph: "you@email.com", optin: true, set: v => A.email = v });
+  return st;
+}
+function schedSummary() {
+  const d = k => A.time[k].days.map(i => DAYS[i]).join(", ");
+  return `Film ${d("film")} at ${fmtTime(toMin(A.time.film.at))} · Edit ${d("edit")} at ${fmtTime(toMin(A.time.edit.at))}`;
+}
+
+let viewPart = null, typing = false;
+function render() {
+  const steps = flow();
+  const curI = steps.findIndex(s => A.chat[s.id] == null);
+  const cur = steps[curI];
+  const livePart = cur ? cur.part : 6;
+  if (viewPart == null || viewPart > livePart) viewPart = livePart;
+  if (viewPart === 0) return renderIntro();
+  const key = ["", "about", "topics", "takes", "time", "promise", "email"][viewPart];
+  const th = setTheme(key);
+  $("quiz").hidden = false; $("book").hidden = true; $("deck").hidden = true;
+  const partSteps = steps.filter(s => s.part === viewPart);
+  let log = "";
+  for (const s of partSteps) {
+    const isCur = s === cur;
+    if (isCur && typing) { log += `<div class="msg bot typing"><i></i><i></i><i></i></div>`; break; }
+    log += `<div class="msg bot ${isCur ? "fresh" : ""}">${esc(s.say)}</div>`;
+    if (A.chat[s.id] != null) log += `<button class="msg me" data-edit="${s.id}" title="Tap to change">${esc(A.chat[s.id] || "Skipped")}<span class="pen">✎</span></button>`;
+    else if (isCur) { log += widget(s); break; }
+    else break;
+  }
+  const partDone = partSteps.every(s => A.chat[s.id] != null);
+  const box = $("stepBox");
+  box.innerHTML = `<div class="stack"><div class="card ${viewPart === 6 ? "rays" : ""}">
+    <div class="parts">${PARTS.map((p, i) => `<i class="${i + 1 < viewPart ? "on" : i + 1 === viewPart ? "now" : ""}"></i>`).join("")}</div>
+    <div class="top-row"><span class="partpill">${viewPart > 5 ? "Last step" : PARTS[viewPart - 1].name}</span>${mascot(th.m, th.shape)}</div>
+    <div class="chatlog" id="chatLog">${log}</div>
+    <p class="err" id="err"></p>
+    <div class="nav">${viewPart > 1 ? `<button class="btn" data-go="back">← Back</button>` : `<button class="btn" data-go="intro">← Back</button>`}
+      ${partDone && viewPart < 6 ? `<button class="btn primary" data-go="next">Next →</button>` : ""}</div>
+    <p class="hint chat-hint">Tap any of your answers to change it.</p>
+  </div></div>`;
+  wire(cur && cur.part === viewPart ? cur : null);
+  const lastMsg = box.querySelector(".chatlog > :last-child");
+  if (lastMsg && window.innerWidth <= 760) lastMsg.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const inp = $("ownIn"); if (inp && window.innerWidth > 760 && (cur?.type === "email" || (cur?.type === "text" && !cur.sugs))) inp.focus({ preventScroll: true });
+}
+function renderIntro() {
+  setTheme("intro");
+  $("quiz").hidden = false; $("book").hidden = true; $("deck").hidden = true;
+  $("stepBox").innerHTML = `<div class="stack"><div class="card hero-card"><div class="step">${VIEWS.intro()}</div></div></div>`;
+  $("stepBox").querySelectorAll("h1").forEach(h => h.classList.add("display"));
+  WIRE.intro();
+  $("stepBox").onclick = e => { if (e.target.dataset?.go === "next") { viewPart = 1; render(); } };
+}
+function widget(s) {
+  if (s.type === "chips") return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug" data-pick="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
+  if (s.type === "multi") { const cur = s.get() || [];
+    return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug ${cur.includes(v) ? "on" : ""}" data-multi="${esc(v)}">${cur.includes(v) ? "✓ " : ""}${esc(l)}</button>`).join("")}</div>
+      ${s.own ? `<form class="ownrow" data-own><input id="ownIn" placeholder="${esc(s.own)}" enterkeyhint="done"><button class="ownadd" aria-label="Add">+</button></form>` : ""}
+      <div class="row-btns">${s.skip ? `<button class="btn" data-skip>Skip</button>` : ""}<button class="okbtn" data-done>Done ✓</button></div>`; }
+  if (s.type === "card") {
+    const tmp = document.createElement("div"); tmp.innerHTML = VIEWS[s.view]();
+    tmp.querySelectorAll("h2, .nav, .lede, .err").forEach(x => x.remove());
+    return `<div class="incard">${tmp.innerHTML}</div><div class="row-btns"><button class="okbtn" data-done>Done ✓</button></div>`;
+  }
+  // text: tap a suggestion, or write your own
+  return `${s.sugs ? `<div class="sugs">${s.sugs.map(x => `<button class="sug" data-pick="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}
+    <form class="ownrow" data-own><input id="ownIn" type="${s.type === "email" ? "email" : "text"}" placeholder="${esc(s.sugs ? "Or write your own" : s.ph || "")}" ${s.type === "email" ? 'autocomplete="email"' : ""} enterkeyhint="send"><button class="ownadd" aria-label="Send">↑</button></form>
+    ${s.optin ? `<label class="optin"><input type="checkbox" id="updates" ${A.updates ? "checked" : ""}><span>Let me know when I drop more free templates and tools 🤍 <span class="hint">No spam.</span></span></label>` : ""}
+    ${s.skip ? `<div class="row-btns"><button class="btn" data-skip>Skip</button></div>` : ""}`;
+}
+function answer(s, value, display) {
+  if (s.set) s.set(value);
+  A.chat[s.id] = display;
+  save();
+  const steps = flow();
+  if (steps.every(x => A.chat[x.id] != null)) { A.topics = A.topics.filter(Boolean); syncSubs(); return finish(); }
+  const next = steps.find(x => A.chat[x.id] == null);
+  if (next.part !== viewPart) return render();   // part finished: show it with Next
+  typing = true; render();
+  setTimeout(() => { typing = false; render(); }, 420);
+}
+function wire(s) {
+  const box = $("stepBox");
+  box.onclick = e => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.go === "back") { viewPart = Math.max(1, viewPart - 1); return render(); }
+    if (t.dataset.go === "intro") { viewPart = 0; return render(); }
+    if (t.dataset.go === "next") { viewPart++; return render(); }
+    if (t.dataset.edit) { const steps = flow(), i = steps.findIndex(x => x.id === t.dataset.edit); steps.slice(i).forEach(x => delete A.chat[x.id]); viewPart = steps[i].part; save(); return render(); }
+    if (!s) return;
+    if (t.dataset.pick != null) { const o = s.options ? s.options.find(x => x[0] === t.dataset.pick) : [t.dataset.pick, t.dataset.pick]; return answer(s, o[0], o[1]); }
+    if (t.dataset.multi != null) {
+      const v = t.dataset.multi, cur = s.get() || [];
+      if (!cur.includes(v) && s.max && cur.length >= s.max) { $("err").textContent = `Up to ${s.max}.`; return; }
+      s.set(cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v]); return render();
+    }
+    if (t.dataset.skip != null) { if (s.type === "multi") s.set([]); return answer(s, "", "Skipped"); }
+    if (t.dataset.done != null) {
+      if (s.type === "multi") { const cur = s.get() || [];
+        if (cur.length < (s.min || 0)) { $("err").textContent = "Pick at least one."; return; }
+        const lab = cur.map(v => (s.options.find(o => o[0] === v) || [v, v])[1]);
+        return answer(s, cur, lab.length ? lab.join(", ") : "Skipped"); }
+      if (s.type === "card") { const err = validate(s.view); if (err) { $("err").textContent = err; return; } return answer(s, null, s.summary()); }
+    }
+  };
+  if (s?.type === "card" && WIRE[s.view]) WIRE[s.view]();
+  const f = box.querySelector("[data-own]");
+  if (f && s) f.onsubmit = e => {
+    e.preventDefault();
+    const inp = $("ownIn"), v = inp.value.trim().replace(/,$/, "");
+    if (s.type === "multi") {
+      if (!v) return;
+      const cur = s.get() || [];
+      if (s.max && cur.length >= s.max) { $("err").textContent = `Up to ${s.max}.`; return; }
+      if (!cur.some(x => x.toLowerCase() === v.toLowerCase())) s.set([...cur, v]);
+      if (!s.options.some(o => o[0] === v)) s.options.push([v, v]);
+      return render();
+    }
+    if (!v) { $("err").textContent = s.skip ? "Type something, or tap Skip." : "Type your answer first."; return; }
+    if (s.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { $("err").textContent = "Pop in a valid email."; return; }
+    if (s.optin) A.updates = $("updates").checked;
+    answer(s, v, v);
+  };
+  const up = $("updates"); if (up) up.onchange = e => A.updates = e.target.checked;
+}
+
 /* ---------- start ---------- */
+viewPart = 0;
 render();
 </script>
 </body>
