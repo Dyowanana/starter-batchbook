@@ -170,6 +170,34 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .prop.editable { box-shadow: inset 0 0 0 1px var(--line); }
 .cal-top { width: 100%; background: #1E1B2E; color: #FFFDF8; font-size: 16px; padding: 14px 20px !important; }
 .cal-top:hover { filter: brightness(1.1); }
+/* plan screen */
+.plan-wrap { max-width: 640px; margin: 0 auto; padding: 24px 16px 60px; display: grid; gap: 16px; color: #1E1B2E; font-family: "DM Sans", var(--font); --ink: #1E1B2E; --paper: #FFFDF8; --line2: #E8E1D6; }
+.pl-head { background: #FFFDF8; border-radius: 24px; padding: 22px; display: grid; gap: 10px; box-shadow: 0 18px 40px -20px rgba(30,27,46,.35); }
+.pl-head h1 { font-size: clamp(30px, 7vw, 40px); line-height: 1.05; }
+.pl-head .lede { margin: 0; color: #5E5869; }
+.pl-progress { height: 8px; border-radius: 99px; background: #E8E1D6; overflow: hidden; }
+.pl-progress i { display: block; height: 100%; background: #2F8A5B; border-radius: 99px; transition: width .3s; }
+.pl-head .hint { margin: 0; }
+.pl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-actions .btn { border-radius: 999px; padding: 12px 16px; font-weight: 700; background: #F5F1EA; color: #1E1B2E; }
+.pl-actions .btn.primary { background: #1E1B2E; color: #FFFDF8; flex: 1 1 100%; }
+.pl-list { background: #FFFDF8; border-radius: 24px; padding: 8px 18px 18px; box-shadow: 0 18px 40px -20px rgba(30,27,46,.35); }
+.pl-week { font-size: 18px; margin: 18px 0 4px; display: flex; gap: 8px; align-items: baseline; }
+.pl-week span { font-size: 13px; color: #8A8396; font-weight: 600; }
+.pl-day h4 { margin: 12px 0 6px; font-size: 13.5px; color: #5E5869; }
+.pl-day.today h4 { color: #D9534F; }
+.pl-row { display: grid; grid-template-columns: 30px 64px 1fr; gap: 8px; align-items: start; padding: 8px 0; border-top: 1px dashed #ECE6DC; }
+.pl-check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #CFC6DA; background: #fff; color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; padding: 0; }
+.pl-row.done .pl-check { background: #2F8A5B; border-color: #2F8A5B; }
+.pl-time { font-size: 12.5px; color: #8A8396; font-weight: 700; padding-top: 4px; font-variant-numeric: tabular-nums; }
+.pl-main { border: 0; background: transparent; text-align: left; display: grid; gap: 3px; padding: 2px 0; color: #1E1B2E; font: inherit; border-left: 3px solid var(--c-dot, #9b9a97); padding-left: 10px; cursor: pointer; }
+.pl-row.blk .pl-main { border-left-color: #CFC6DA; }
+.pl-main b { font-size: 14.5px; }
+.pl-hook { font-size: 13.5px; color: #5E5869; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.pl-plats { display: flex; gap: 4px; } .pl-plats .pi { width: 16px; height: 16px; }
+.pl-row.done .pl-main b, .pl-row.done .pl-hook { text-decoration: line-through; opacity: .55; }
+.deck-tops { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.deck-tops #toPlan { background: #FFFDF8; color: #1E1B2E; width: auto; }
 /* post previews on the first-post card */
 .pv { display: grid; gap: 8px; }
 .pv-label { font: 600 11.5px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #8A8396; }
@@ -1530,7 +1558,7 @@ const VIEWS = {
 };
 
 const WIRE = {
-  intro: () => { const b = $("openSaved"); if (b) b.onclick = () => { const s = store.get(); A = migrate(s.answers); BOOK = s.book; showBook(); }; },
+  intro: () => { const b = $("openSaved"); if (b) b.onclick = () => { const s = store.get(); A = migrate(s.answers); BOOK = s.book; showPlan(); }; },
   for: () => {
     $("forTiles").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; A.forWhat = b.dataset.v;
       $("forTiles").querySelectorAll(".tile").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -1674,9 +1702,29 @@ async function finish() {
       body: JSON.stringify({ name: A.name, email: A.email, wantsUpdates: A.updates, makingFor: A.forWhat, about: whoAmI() || A.page, topics: A.topics, platforms: A.platforms }) }); } catch (e) {}
   }
   BOOK = generate(A);
+  fixSameDay();
   save();
-  deckI = 0;
-  showDeck();
+  showPlan();
+}
+// on days where you film, edit and post the same day: film → edit → post, in that order
+function fixSameDay() {
+  const hhmm = m => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const start = parse(A.start), end = parse(A.end);
+  const blocks = timeBlocks(BOOK.posts, addDays(start, -7), start, end);
+  BOOK.blockOv = BOOK.blockOv || {};
+  Object.entries(blocks).forEach(([ds, list]) => {
+    const film = list.find(b => b.kind === "film"), edit = list.find(b => b.kind === "edit");
+    let ready = 0;
+    if (film) ready = toMin(film.at) + film.h * 60;
+    if (edit) {
+      if (film && toMin(edit.at) < ready) { BOOK.blockOv[edit.key] = { ...(BOOK.blockOv[edit.key] || {}), at: hhmm(ready) }; edit.at = hhmm(ready); }
+      ready = Math.max(ready, toMin(edit.at) + edit.h * 60);
+    }
+    if (!ready) return;
+    BOOK.posts.filter(p => p.date === ds && (p.edit === ds || p.film === ds)).forEach((p, i) => {
+      if (toMin(p.at || A.postAt) < ready) p.at = hhmm(Math.min(ready + i * 60, 23 * 60));
+    });
+  });
 }
 
 /* what the post will look like: slides for carousels, a 9:16 frame for low-effort videos, a script for talking/story videos */
@@ -1855,6 +1903,7 @@ function wirePost(root, p, again) {
 const swapButtons = `<div class="swaps"><button class="sbtn" data-act="hook">Try another hook</button><button class="sbtn" data-act="angle">Try another angle</button></div>`;
 
 function showDeck(open = false, focusSel) {
+  SCREEN = "deck";
   const list = deckPosts();
   if (!list.length) return showBook();
   deckI = Math.max(0, Math.min(deckI, list.length - 1));
@@ -1866,7 +1915,7 @@ function showDeck(open = false, focusSel) {
   const started = open || pct > 0;
   $("deck").innerHTML = `
     <div class="deck-wrap">
-      <button class="btn cal-top" id="toBook">See my full calendar →</button>
+      <div class="deck-tops"><button class="btn cal-top" id="toPlan">← My plan</button><button class="btn cal-top" id="toBook">See my full calendar →</button></div>
       <div class="deck-top"><span class="qlabel">${deckI === 0 ? "Start here" : "Up next"}</span><span class="qlabel">${deckI + 1} / ${list.length}</span></div>
       <h2 class="display">${deckI === 0 ? "Your first post. Make it today." : `Post ${deckI + 1}`}</h2>
       <div class="pcard" id="pcard">
@@ -1894,6 +1943,7 @@ function showDeck(open = false, focusSel) {
   $("dPrev").onclick = () => { deckI--; showDeck(); window.scrollTo(0, 0); };
   $("dNext").onclick = () => { deckI++; showDeck(); window.scrollTo(0, 0); };
   $("toBook").onclick = () => showBook();
+  $("toPlan").onclick = () => showPlan();
   // swipe between cards on phones (not while swiping the slides)
   let x0 = null;
   card.ontouchstart = e => { x0 = e.target.closest(".slides") ? null : e.touches[0].clientX; };
@@ -2073,6 +2123,11 @@ function generate() {
       status: "Idea", notes: "", checks: []
     };
   });
+  // 2+ posts on the same day: first at their time, then morning/evening
+  const perDay = {};
+  posts.forEach(p => { const n = perDay[p.date] = (perDay[p.date] || 0) + 1;
+    if (n > 1) { const base = toMin(A.postAt); const alt = base >= 12 * 60 ? 8 * 60 : 19 * 60; const m = n === 2 ? alt : base + (n - 2) * 180;
+      p.at = `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; } });
   return { posts, created: Date.now() };
 }
 
@@ -2096,7 +2151,7 @@ function timeBlocks(posts, from, start, end) {
     const f = posts.filter(p => p.film === ds), e = posts.filter(p => p.edit === ds);
     if (f.length) t.push({ kind: "film", label: `🎬 Film ${f.length} · ${A.time.film.h}h`, posts: f, need: mins(f, "film") });
     if (e.length) t.push({ kind: "edit", label: `✂️ Edit ${e.length} · ${A.time.edit.h}h`, posts: e, need: mins(e, "edit") });
-    t.forEach(b => { b.home = ds; b.key = `${ds}|${b.kind}`; b.at = b.at; b.h = b.h; });
+    t.forEach(b => { b.home = ds; b.key = `${ds}|${b.kind}`; const tk = A.time[b.kind]; b.at = tk.at; b.h = tk.h; });
     if (t.length) out[ds] = t;
   }
   // edits made to single blocks in the batchbook
@@ -2185,6 +2240,7 @@ function monthView(from, start, end) {
   return weeks;
 }
 function showBook(keepScroll) {
+  SCREEN = "book";
   upgradeBook();
   const y = window.scrollY;
   $("quiz").hidden = true; $("book").hidden = false; $("deck").hidden = true;
@@ -2205,6 +2261,7 @@ function showBook(keepScroll) {
         <div class="sub">${fmtDate(A.start)} → ${fmtDate(A.end)} · ${posts.length} posts</div></div>
       <div class="seg" role="tablist">${views.map(v => `<button role="tab" aria-selected="${VIEW === v}" data-view="${v}">${{ list: "List", week: "Week", month: "Month" }[v]}</button>`).join("")}</div>
       <div class="bk-actions">
+        <button class="btn" id="xPlan">My plan</button>
         <button class="btn" id="xDeck">My first posts</button>
         <button class="btn primary" id="xIcs">Add schedule to my calendar</button>
         <details class="exp"><summary class="btn">Export ▾</summary><div class="exp-menu">
@@ -2229,6 +2286,7 @@ function showBook(keepScroll) {
     if (t.id === "xNotion") exportNotion();
     if (t.id === "xExcel") exportExcel(t);
     if (t.id === "xIcs") exportIcs();
+    if (t.id === "xPlan") return showPlan();
     if (t.id === "xDeck") { deckI = 0; showDeck(); window.scrollTo(0, 0); }
     if (t.id === "xPdf") printBook();
     if (t.id === "xRedo") { if (confirm("Start over? This clears your batchbook from this browser.")) { store.clear(); location.reload(); } }
@@ -2236,6 +2294,72 @@ function showBook(keepScroll) {
   window.scrollTo(0, keepScroll ? y : 0);
 }
 
+
+/* ---------- "Here's your plan": a followable, day-by-day checklist ---------- */
+let SCREEN = "plan";
+const refreshScreen = () => SCREEN === "plan" ? showPlan(true) : showBook(true);
+function showPlan(keep) {
+  SCREEN = "plan";
+  upgradeBook();
+  const y = window.scrollY;
+  const posts = BOOK.posts, start = parse(A.start), end = parse(A.end);
+  const firstWork = posts.flatMap(p => [p.film, p.edit]).filter(Boolean).sort()[0];
+  const from = firstWork && parse(firstWork) < start ? parse(firstWork) : start;
+  window.__blocks = timeBlocks(posts, from, start, end);
+  BOOK.done = BOOK.done || {};
+  const isDone = e => e.kind === "post" ? (BOOK.done[e.p.id] || e.p.status === "Posted") : !!BOOK.done[e.b.key];
+  // everything, day by day
+  const days = [];
+  for (let d = new Date(from); d <= end; d = addDays(d, 1)) { const ds = iso(d), ev = dayEvents(ds); if (ev.length) days.push({ d: new Date(d), ds, ev }); }
+  const all = days.flatMap(x => x.ev), doneN = all.filter(isDone).length;
+  const weeks = Math.max(1, Math.round(((end - start) / 864e5 + 1) / 7));
+  const plats = Object.keys(posts[0]?.where || {});
+  const todayS = iso(new Date());
+  const next = days.flatMap(x => x.ev.map(e => ({ ...e, ds: x.ds }))).find(e => !isDone(e));
+  let wk = -1, body = "";
+  days.forEach(({ d, ds, ev }) => {
+    const w = Math.floor((d - addDays(start, -dowIdx(start))) / (7 * 864e5));
+    if (w !== wk) { wk = w; const ws = addDays(start, -dowIdx(start) + w * 7);
+      body += `<h3 class="pl-week">${w < 0 ? "Before you start" : `Week ${w + 1}`} <span>${ws.toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${addDays(ws, 6).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></h3>`; }
+    body += `<div class="pl-day ${ds === todayS ? "today" : ""}"><h4>${d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}${ds === todayS ? " · today" : ""}</h4>
+      ${ev.map(e => { const dn = isDone(e);
+        const id = e.kind === "post" ? e.p.id : e.b.key;
+        const label = e.kind === "post"
+          ? `<b>Post ${TYPES[e.p.type].label.toLowerCase()}</b><span class="pl-hook">“${esc(e.p.hook)}”</span><span class="pl-plats">${platRow(e.p)}</span>`
+          : `<b>${blockTitle(e.b)}</b><span class="pl-hook">${e.b.posts.length && e.b.kind !== "plan" ? e.b.posts.map(p => esc(p.hook)).slice(0, 2).join(" · ") + (e.b.posts.length > 2 ? " …" : "") : esc(BLOCK_TIPS[e.b.kind][0])}</span>`;
+        return `<div class="pl-row ${dn ? "done" : ""} ${e.kind === "post" ? "c-" + e.p.type : "blk"}">
+          <button class="pl-check" data-tick="${esc(id)}" aria-label="Mark done">${dn ? "✓" : ""}</button>
+          <span class="pl-time">${fmtTime(e.start)}</span>
+          <button class="pl-main" ${e.kind === "post" ? `data-open="${e.p.id}"` : `data-block="${ds}|${e.ti}"`}>${label}</button></div>`; }).join("")}</div>`;
+  });
+  $("quiz").hidden = true; $("book").hidden = true; $("deck").hidden = false;
+  setTheme("takes"); document.body.classList.add("quizmode");
+  $("deck").innerHTML = `<div class="plan-wrap">
+    <div class="pl-head">
+      <span class="qlabel">Your plan</span>
+      <h1 class="display">${A.name ? esc(A.name) + ", here's" : "Here's"} your plan</h1>
+      <p class="lede">${posts.length} posts over ${weeks} week${weeks > 1 ? "s" : ""}${plats.length ? ` on ${joinAnd(plats)}` : ""}. Follow it day by day: film and edit in your time blocks, then post on the day. Tick things off as you go.</p>
+      <div class="pl-progress"><i style="width:${all.length ? doneN / all.length * 100 : 0}%"></i></div>
+      <p class="hint">${doneN} of ${all.length} done${next ? ` · Next up: ${fmtDate(next.ds)}, ${fmtTime(next.start)}` : " · All done! 🎉"}</p>
+      <div class="pl-actions">
+        <button class="btn primary" id="plStart">Make post 1 now →</button>
+        <button class="btn" id="plCal">See it as a calendar</button>
+        <button class="btn" id="plIcs">Add to my phone's calendar</button>
+      </div>
+    </div>
+    <div class="pl-list">${body}</div>
+  </div>`;
+  $("deck").onclick = e => {
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.tick) { BOOK.done[t.dataset.tick] = !BOOK.done[t.dataset.tick]; const p = BOOK.posts.find(x => x.id === t.dataset.tick); if (p) p.status = BOOK.done[p.id] ? "Posted" : "Idea"; save(); return showPlan(true); }
+    if (t.dataset.open) return openPost(t.dataset.open);
+    if (t.dataset.block) return openBlock(t.dataset.block);
+    if (t.id === "plStart") { deckI = 0; SCREEN = "deck"; showDeck(); window.scrollTo(0, 0); }
+    if (t.id === "plCal") { showBook(); }
+    if (t.id === "plIcs") exportIcs();
+  };
+  window.scrollTo(0, keep ? y : 0);
+}
 /* ---------- add the schedule to a phone / Google / Apple calendar (.ics) ---------- */
 function icsText(events) {
   const pad = n => String(n).padStart(2, "0");
@@ -2292,7 +2416,7 @@ function openPost(id) {
     </div>`;
   $("drawer").hidden = false; $("scrim").hidden = false;
   const d = $("drawer"), body = d.querySelector(".drawer-body");
-  const again = () => { const y = body.scrollTop; showBook(true); openPost(p.id); $("drawer").querySelector(".drawer-body").scrollTop = y; };
+  const again = () => { const y = body.scrollTop; refreshScreen(); openPost(p.id); $("drawer").querySelector(".drawer-body").scrollTop = y; };
   wirePost(body, p, again);
   body.querySelectorAll("[data-p]").forEach(el => {
     el.oninput = () => { if (el.tagName === "TEXTAREA") { p[el.dataset.p] = el.value; save(); } };
@@ -2350,7 +2474,7 @@ function openBlock(key) {
   const setOv = patch => {
     BOOK.blockOv = BOOK.blockOv || {};
     BOOK.blockOv[b.key] = { ...(BOOK.blockOv[b.key] || {}), ...patch };
-    save(); showBook(true);
+    save(); refreshScreen();
     if (patch.del) return closePost();
     const nds = BOOK.blockOv[b.key].ds || b.home;
     const i = (window.__blocks[nds] || []).findIndex(x => x.key === b.key);
@@ -2864,6 +2988,13 @@ const PRESET_PROMISE = {
   steady: { label: "Steady · 5 a week", p: { carousel: 1, lowEffort: 2, talking: 1, story: 1 } },
   allin: { label: "All in · 7 a week", p: { carousel: 2, lowEffort: 2, talking: 2, story: 1 } }
 };
+// split a weekly total across post types (faceless pages skip talking videos)
+function splitMix(n) {
+  const order = A.forWhat === "faceless" ? ["lowEffort", "carousel", "story", "lowEffort", "carousel", "story"] : ["lowEffort", "carousel", "talking", "story", "lowEffort", "carousel", "talking"];
+  const mix = { carousel: 0, lowEffort: 0, talking: 0, story: 0 };
+  for (let i = 0; i < n; i++) mix[order[i % order.length]]++;
+  return mix;
+}
 const POST_AT = [["08:00", "Morning · 8 AM"], ["12:00", "Lunch · 12 PM"], ["19:00", "Evening · 7 PM"], ["21:00", "Night · 9 PM"]];
 const subsOf = t => A.subMap[t] || [];
 function syncSubs() { A.subs = A.topics.map(t => subsOf(t)); }
@@ -2916,9 +3047,9 @@ function flow() {
     set: v => { if (PRESET_TIME[v]) A.time = JSON.parse(JSON.stringify(PRESET_TIME[v].t)); A.customTime = v === "custom"; } });
   if (A.customTime) N({ id: "schedCard", part: 4, say: "Set your hours, start times and days.", type: "card", view: "time", summary: schedSummary });
   // Part 5: cadence
-  N({ id: "promise", part: 5, say: "How often do you want to post?", type: "chips",
-    options: [...Object.entries(PRESET_PROMISE).map(([k, v]) => [k, v.label]), ["custom", "I'll pick the mix"]],
-    set: v => { if (PRESET_PROMISE[v]) { A.promise = { ...PRESET_PROMISE[v].p }; if (A.forWhat === "faceless") { A.promise.lowEffort += A.promise.talking; A.promise.talking = 0; } } A.customPromise = v === "custom"; } });
+  N({ id: "promise", part: 5, say: "How many posts a week?", type: "chips",
+    options: [["2", "2 a week"], ["3", "3 a week"], ["5", "5 a week"], ["7", "Every day"], ["10", "10 a week"], ["14", "2 a day"], ["custom", "I'll pick the mix"]],
+    set: v => { A.customPromise = v === "custom"; if (!A.customPromise) A.promise = splitMix(+v); } });
   if (A.customPromise) N({ id: "promiseCard", part: 5, say: "How many of each, every week?", type: "card", view: "promise", summary: () => `${Object.values(A.promise).reduce((a, b) => a + b, 0)} posts a week` });
   N({ id: "length", part: 5, say: "When do you start, and for how long?", type: "chips",
     options: [["t1", "Tomorrow · 1 week"], ["t2", "Tomorrow · 2 weeks"], ["m2", "Next Monday · 2 weeks"], ["m4", "Next Monday · 4 weeks"]],
