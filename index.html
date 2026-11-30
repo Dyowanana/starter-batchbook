@@ -2033,7 +2033,10 @@ function buildAngles() {
   const angles = [];
   A.topics.forEach(topic => {
     const k = A.takes[topic] || {};
-    ["believe", "disagree", "untalked"].forEach(kind => { if ((k[kind] || "").trim()) angles.push({ kind, topic, text: k[kind].trim() }); });
+    ["believe", "disagree", "untalked"].forEach(kind => {
+      const list = k.all ? k.all[kind] : [k[kind]];
+      (list || []).filter(x => (x || "").trim()).forEach(x => angles.push({ kind, topic, text: x.trim() }));
+    });
   });
   const story = [];
   if (A.oldMe.trim() && A.newMe.trim()) story.push({ kind: "story", topic: "My story", old: A.oldMe.trim(), now: A.newMe.trim() });
@@ -3012,6 +3015,20 @@ const PRESET_PROMISE = {
   steady: { label: "Steady · 5 a week", p: { carousel: 1, lowEffort: 2, talking: 1, story: 1 } },
   allin: { label: "All in · 7 a week", p: { carousel: 2, lowEffort: 2, talking: 2, story: 1 } }
 };
+// your picks → takes and story the posts are written from
+const STORY_PAIRS = [["saying yes to everything", "protecting my time"], ["starting things and never finishing", "doing a little every day"],
+  ["comparing myself to everyone online", "focusing on my own lane"], ["waiting to feel ready", "starting before I feel ready"], ["spending without a plan", "saving first, spending after"]];
+function setTakes(t, picks) {
+  const of = k => picks.filter(v => v.startsWith(k + "|")).map(v => v.slice(2));
+  const b = of("b"), d = of("d"), u = of("u");
+  A.takes[t] = { believe: b[0] || "", disagree: d[0] || "", untalked: u[0] || "", all: { believe: b, disagree: d, untalked: u } };
+}
+function setStory(picks) {
+  const pair = picks.find(v => v.startsWith("s|"));
+  if (pair) { const [, o, n] = pair.split("|"); A.oldMe = o; A.newMe = n; } else { A.oldMe = ""; A.newMe = ""; }
+  A.workingList = picks.filter(v => v.startsWith("w|")).map(v => v.slice(2));
+  A.working = A.workingList[0] || "";
+}
 // split a weekly total across post types (faceless pages skip talking videos)
 function splitMix(n) {
   const order = A.forWhat === "faceless" ? ["lowEffort", "carousel", "story", "lowEffort", "carousel", "story"] : ["lowEffort", "carousel", "talking", "story", "lowEffort", "carousel", "talking"];
@@ -3051,19 +3068,20 @@ function flow() {
     get: () => A.topics.filter(Boolean), set: v => { A.topics = v; syncSubs(); } });
   A.topics.filter(Boolean).forEach((t, i) => N({ id: `subs${i}`, part: 2, say: `Subtopics for ${lowFirst(t)}? Tap any that fit. (optional)`, type: "multi", own: "Add your own", skip: true,
     options: [...new Set([...sugFor(t).subs, ...subsOf(t)])].map(x => [x, x]), get: () => subsOf(t), set: v => { A.subMap[t] = v; syncSubs(); } }));
-  // Part 3: your voice
+  // Part 3: your voice — one tap-list per pillar, one optional story question
   A.topics.filter(Boolean).forEach((t, i) => {
-    const k = () => (A.takes[t] = A.takes[t] || {}), s = sugFor(t);
-    N({ id: `believe${i}`, part: 3, say: [...(i === 0 ? ["Tip: the more you add here, the more your posts sound like you."] : []), `On ${lowFirst(t)}: I totally believe that…`],
-      type: "text", sugs: s.believe, set: v => k().believe = v });
-    N({ id: `disagree${i}`, part: 3, say: "Want to add more? I disagree with people who think… (optional)", type: "text", sugs: s.disagree, skip: true, set: v => k().disagree = v });
-    N({ id: `untalked${i}`, part: 3, say: "And: nobody talks about… (optional)", type: "text", sugs: s.untalked, skip: true, set: v => k().untalked = v });
+    const sg = sugFor(t);
+    const opts = [...sg.believe.map(x => [`b|${x}`, cap(x)]), ...sg.disagree.map(x => [`d|${x}`, `Myth: ${x}`]), ...sg.untalked.map(x => [`u|${x}`, `Nobody talks about ${x}`])];
+    (A.takePicks?.[t] || []).forEach(v => { if (!opts.some(o => o[0] === v)) opts.push([v, cap(v.replace(/^[bdu]\|/, ""))]); });
+    N({ id: `voice${i}`, part: 3, say: [...(i === 0 ? ["Tap every take that sounds like you. The more you pick, the more your posts sound like you."] : []), `On ${lowFirst(t)}:`],
+      type: "multi", own: "Or write your own take", min: 1, options: opts.map(([v, l]) => [v, l]), ownPrefix: "b|",
+      get: () => (A.takePicks = A.takePicks || {})[t] || [], set: v => { A.takePicks[t] = v; setTakes(t, v); } });
   });
   if (A.forWhat !== "faceless") {
-    N({ id: "oldMe", part: 3, say: "Story time (skip if you want). Old me was always…", type: "text", sugs: STORY_SUG.oldMe, skip: true, set: v => A.oldMe = v });
-    if ((A.oldMe || "").trim()) N({ id: "newMe", part: 3, say: "And me now?", type: "text", sugs: STORY_SUG.newMe, set: v => A.newMe = v });
-    N({ id: "working", part: 3, say: "What are you working on right now? Pick any.", type: "multi", own: "Or write your own", skip: true,
-      options: [...new Set([...STORY_SUG.working, ...(A.workingList || [])])].map(x => [x, x]), get: () => A.workingList || [], set: v => { A.workingList = v; A.working = v[0] || ""; } });
+    const opts = [...STORY_PAIRS.map(([o, n]) => [`s|${o}|${n}`, `I went from ${o} to ${n}`]), ...STORY_SUG.working.map(w => [`w|${w}`, `Working on: ${w}`])];
+    (A.storyPicks || []).forEach(v => { if (!opts.some(o => o[0] === v)) opts.push([v, `Working on: ${v.slice(2)}`]); });
+    N({ id: "story", part: 3, say: "Last one: is any of this you? Tap what fits. (optional)", type: "multi", own: "Or write what you're working on", skip: true, ownPrefix: "w|",
+      options: opts, get: () => A.storyPicks || [], set: v => { A.storyPicks = v; setStory(v); } });
   }
   // Part 4: schedule
   N({ id: "sched", part: 4, say: "When can you create? Pick one, you can fine-tune it after.", type: "chips",
@@ -3219,8 +3237,9 @@ function wire(s) {
       if (!v) return;
       const cur = s.get() || [];
       if (s.max && cur.length >= s.max) { $("err").textContent = `Up to ${s.max}.`; return; }
-      if (!cur.some(x => x.toLowerCase() === v.toLowerCase())) s.set([...cur, v]);
-      if (!s.options.some(o => o[0] === v)) s.options.push([v, v]);
+      const val = (s.ownPrefix || "") + v;
+      if (!cur.some(x => x.toLowerCase() === val.toLowerCase())) s.set([...cur, val]);
+      if (!s.options.some(o => o[0] === val)) s.options.push([val, cap(v)]);
       return render();
     }
     if (!v) { $("err").textContent = s.skip ? "Type something, or tap Skip." : "Type your answer first."; return; }
