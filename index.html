@@ -2734,12 +2734,15 @@ function flow() {
     set: v => { A.forWhat = v; if (v === "faceless") { A.promise.lowEffort += A.promise.talking; A.promise.talking = 0; } } });
   if (A.forWhat === "business") {
     N({ id: "biz", part: 1, say: "What's your business called?", type: "text", ph: "Sweet Crumbs", set: v => A.biz = v });
-    N({ id: "bizHelp", part: 1, say: "What do you sell?", type: "text", sugs: BIZ_SUG, ph: "custom cakes", skip: true, set: v => A.bizHelp = v });
+    N({ id: "bizHelp", part: 1, say: "What do you sell? Pick any that fit.", type: "multi", own: "Or write your own", skip: true,
+      options: [...new Set([...BIZ_SUG, ...(A.bizList || [])])].map(x => [x, x]), get: () => A.bizList || [], set: v => { A.bizList = v; A.bizHelp = joinAnd(v); } });
   } else if (A.forWhat === "faceless") {
     N({ id: "page", part: 1, say: "What's your page about?", type: "text", sugs: PAGE_SUG, ph: "cozy productivity", set: v => A.page = v });
-    N({ id: "pageFor", part: 1, say: "Who's it for?", type: "text", sugs: ["students", "young professionals", "moms", "beginners", "small business owners"], ph: "students", skip: true, set: v => A.pageFor = v });
+    N({ id: "pageFor", part: 1, say: "Who's it for? Pick any that fit.", type: "multi", own: "Or write your own", skip: true,
+      options: [...new Set(["students", "young professionals", "moms", "beginners", "small business owners", ...(A.pageForList || [])])].map(x => [x, x]), get: () => A.pageForList || [], set: v => { A.pageForList = v; A.pageFor = joinAnd(v); } });
   } else if (A.forWhat) {
-    N({ id: "iam", part: 1, say: "Love it. Which one sounds like you? I'm…", type: "text", sugs: IAM_SUG, ph: "a remote worker in my 20s", set: v => A.iam = v });
+    N({ id: "iam", part: 1, say: "Love it. Which ones sound like you? I'm…", type: "multi", own: "Or write your own, e.g. a nurse in my 20s", min: 1,
+      options: [...new Set([...IAM_SUG, ...(A.iamList || [])])].map(x => [x, x]), get: () => A.iamList || [], set: v => { A.iamList = v; A.iam = joinAnd(v); } });
   }
   if (A.forWhat) N({ id: "platforms", part: 1, say: "Where will you post? Pick all that apply.", type: "multi", options: PLATFORMS.map(p => [p, p]), min: 1,
     get: () => A.platforms, set: v => A.platforms = v });
@@ -2785,6 +2788,8 @@ function flow() {
   N({ id: "email", part: 6, say: `Where should I send your batchbook${A.name ? ", " + A.name : ""}?`, type: "email", ph: "you@email.com", optin: true, set: v => A.email = v });
   return st;
 }
+// ["a student", "a mom"] → "a student and a mom"
+const joinAnd = v => v.length < 2 ? (v[0] || "") : `${v.slice(0, -1).join(", ")} and ${v[v.length - 1]}`;
 function schedSummary() {
   const d = k => A.time[k].days.map(i => DAYS[i]).join(", ");
   return `Film ${d("film")} at ${fmtTime(toMin(A.time.film.at))} · Edit ${d("edit")} at ${fmtTime(toMin(A.time.edit.at))}`;
