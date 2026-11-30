@@ -160,6 +160,16 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .tstep.done .tbody { display: grid; }
 .wchip { display: inline-flex; align-items: center; gap: 6px; }
 .wchip .pi { width: 16px; height: 16px; }
+/* make editing obvious: pen marks + dashed outline on everything you can type in */
+.edit-tip { margin: 0; font-size: 12.5px; font-weight: 700; color: #7B5CE0; background: #EFE9FC; border-radius: 99px; padding: 6px 12px; justify-self: start; width: fit-content; }
+[contenteditable="true"] { position: relative; border-radius: 8px; outline: 1.5px dashed transparent; outline-offset: 3px; transition: outline-color .15s; cursor: text; }
+[contenteditable="true"]:hover { outline-color: #CFC6DA; }
+[contenteditable="true"]:focus { outline: 2px solid #7B5CE0; box-shadow: none; }
+[contenteditable="true"]:not(:focus)::after { content: " ✎"; font-size: .78em; font-weight: 600; opacity: .45; }
+.frame [contenteditable="true"]:not(:focus)::after { opacity: .6; }
+.prop.editable { box-shadow: inset 0 0 0 1px var(--line); }
+.cal-top { width: 100%; background: #1E1B2E; color: #FFFDF8; font-size: 16px; padding: 14px 20px !important; }
+.cal-top:hover { filter: brightness(1.1); }
 /* post previews on the first-post card */
 .pv { display: grid; gap: 8px; }
 .pv-label { font: 600 11.5px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #8A8396; }
@@ -1856,10 +1866,12 @@ function showDeck(open = false, focusSel) {
   const started = open || pct > 0;
   $("deck").innerHTML = `
     <div class="deck-wrap">
+      <button class="btn cal-top" id="toBook">See my full calendar →</button>
       <div class="deck-top"><span class="qlabel">${deckI === 0 ? "Start here" : "Up next"}</span><span class="qlabel">${deckI + 1} / ${list.length}</span></div>
       <h2 class="display">${deckI === 0 ? "Your first post. Make it today." : `Post ${deckI + 1}`}</h2>
       <div class="pcard" id="pcard">
         <div class="pc-head"><span class="ppill p-${p.purpose}">${pur.label}</span><span class="pdate">${fmtDate(p.date)}</span></div>
+        <p class="edit-tip">✎ Tap any text to edit it. It saves as you type.</p>
         <div class="pc-desc" contenteditable="true" data-f="point">${esc(p.point)}</div>
         ${postPreview(p)}
         ${swapButtons}
@@ -1874,7 +1886,6 @@ function showDeck(open = false, focusSel) {
         <div class="dots">${list.map((_, i) => `<i class="${i === deckI ? "on" : ""}"></i>`).join("")}</div>
         <button class="btn" id="dNext" ${deckI === list.length - 1 ? "disabled" : ""} aria-label="Next post">→</button>
       </div>
-      <button class="saved-link" id="toBook">See my full calendar →</button>
     </div>`;
   const card = $("pcard");
   wirePost(card, p, (o, fs) => { const y = window.scrollY; showDeck(o, fs); window.scrollTo(0, y); });
@@ -1951,7 +1962,8 @@ function buildAngles() {
   });
   const story = [];
   if (A.oldMe.trim() && A.newMe.trim()) story.push({ kind: "story", topic: "My story", old: A.oldMe.trim(), now: A.newMe.trim() });
-  if (A.working.trim()) story.push({ kind: "working", topic: "Building in public", text: A.working.trim() });
+  ((A.workingList && A.workingList.length) ? A.workingList : [A.working]).filter(w => (w || "").trim())
+    .forEach(w => story.push({ kind: "working", topic: "Building in public", text: w.trim() }));
   return { angles, story };
 }
 
@@ -2084,8 +2096,22 @@ function timeBlocks(posts, from, start, end) {
     const f = posts.filter(p => p.film === ds), e = posts.filter(p => p.edit === ds);
     if (f.length) t.push({ kind: "film", label: `🎬 Film ${f.length} · ${A.time.film.h}h`, posts: f, need: mins(f, "film") });
     if (e.length) t.push({ kind: "edit", label: `✂️ Edit ${e.length} · ${A.time.edit.h}h`, posts: e, need: mins(e, "edit") });
+    t.forEach(b => { b.home = ds; b.key = `${ds}|${b.kind}`; b.at = b.at; b.h = b.h; });
     if (t.length) out[ds] = t;
   }
+  // edits made to single blocks in the batchbook
+  const ov = (BOOK && BOOK.blockOv) || {};
+  Object.keys(out).forEach(ds => {
+    out[ds] = out[ds].filter(b => {
+      const o = ov[b.key]; if (!o) return true;
+      if (o.del) return false;
+      if (o.at) b.at = o.at; if (o.h != null) b.h = o.h;
+      if (o.ds && o.ds !== ds) { (out[o.ds] = out[o.ds] || []).push(b); return false; }
+      return true;
+    });
+    if (!out[ds].length) delete out[ds];
+  });
+  Object.values(out).forEach(list => list.sort((a, b) => toMin(a.at) - toMin(b.at)));
   return out;
 }
 
@@ -2104,14 +2130,14 @@ function blockTitle(b) { return b.kind === "film" || b.kind === "edit" ? `${BLOC
 // everything on a day, with times
 function dayEvents(ds) {
   const ev = [];
-  (window.__blocks[ds] || []).forEach((b, ti) => { const s = toMin(A.time[b.kind].at); ev.push({ kind: "block", b, ti, start: s, end: s + Math.max(30, A.time[b.kind].h * 60) }); });
+  (window.__blocks[ds] || []).forEach((b, ti) => { const s = toMin(b.at); ev.push({ kind: "block", b, ti, start: s, end: s + Math.max(30, b.h * 60) }); });
   BOOK.posts.filter(p => p.date === ds).forEach(p => { const s = toMin(p.at || A.postAt); ev.push({ kind: "post", p, start: s, end: s + 30 }); });
   return ev.sort((a, b) => a.start - b.start);
 }
 function evButton(e, cls = "") {
   if (e.kind === "post") { const p = e.p;
     return `<button class="ev c-${p.type} ${p.status === "Posted" ? "posted" : ""} ${cls}" data-open="${p.id}"><i class="bar"></i><span class="ev-main"><b>${esc(p.hook)}</b><span class="ev-meta">${platRow(p)}<span>${TYPES[p.type].label}</span></span></span><span class="ev-time">${fmtTime(e.start)}</span></button>`; }
-  return `<button class="ev blk ${cls}" data-block="${e.b && Object.keys(window.__blocks).find(k => window.__blocks[k].includes(e.b))}|${e.ti}"><i class="bar"></i><span class="ev-main"><b>${blockTitle(e.b)}</b><span class="ev-meta"><span>${A.time[e.b.kind].h}h block</span></span></span><span class="ev-time">${fmtTime(e.start)}<br>${fmtTime(e.end)}</span></button>`;
+  return `<button class="ev blk ${cls}" data-block="${e.b && Object.keys(window.__blocks).find(k => window.__blocks[k].includes(e.b))}|${e.ti}"><i class="bar"></i><span class="ev-main"><b>${blockTitle(e.b)}</b><span class="ev-meta"><span>${e.b.h}h block</span></span></span><span class="ev-time">${fmtTime(e.start)}<br>${fmtTime(e.end)}</span></button>`;
 }
 function listView(from, end) {
   const todayS = iso(new Date());
@@ -2150,7 +2176,7 @@ function monthView(from, start, end) {
       const inRange = d >= start && d <= end, dayPosts = posts.filter(p => p.date === ds), dayTasks = tasks[ds] || [];
       weeks += `<div class="cell ${inRange ? "" : "out"} ${ds === todayS ? "today" : ""} ${dayPosts.length || dayTasks.length ? "" : "empty-day"}">
         <div class="dnum"><span>${d.toLocaleDateString(undefined, { month: d.getDate() === 1 || i === 0 ? "short" : undefined, day: "numeric" })}</span><b>${ds === todayS ? "today" : ""}</b></div>
-        ${dayTasks.map((t, ti) => `<button class="task" data-block="${ds}|${ti}">${fmtTime(toMin(A.time[t.kind].at))} ${blockTitle(t)}</button>`).join("")}
+        ${dayTasks.map((t, ti) => `<button class="task" data-block="${ds}|${ti}">${fmtTime(toMin(t.at))} ${blockTitle(t)}</button>`).join("")}
         ${dayPosts.map(p => `<button class="item c-${p.type} ${p.status === "Posted" ? "posted" : ""}" data-open="${p.id}"><span class="k">${platRow(p)}</span><span class="t">${esc(p.hook)}</span></button>`).join("")}
       </div>`;
     }
@@ -2230,8 +2256,8 @@ function downloadIcs(events, name) {
 }
 function exportIcs() {
   const ev = [];
-  Object.entries(window.__blocks || {}).forEach(([ds, list]) => list.forEach(b => { const s = toMin(A.time[b.kind].at);
-    ev.push({ ds, start: s, end: s + A.time[b.kind].h * 60, title: `${blockTitle(b)} (content)`, desc: [...b.posts.map(p => "• " + p.hook), "", ...BLOCK_TIPS[b.kind].map(t => "- " + t)].join("\n") }); }));
+  Object.entries(window.__blocks || {}).forEach(([ds, list]) => list.forEach(b => { const s = toMin(b.at);
+    ev.push({ ds, start: s, end: s + b.h * 60, title: `${blockTitle(b)} (content)`, desc: [...b.posts.map(p => "• " + p.hook), "", ...BLOCK_TIPS[b.kind].map(t => "- " + t)].join("\n") }); }));
   BOOK.posts.forEach(p => { const s = toMin(p.at || A.postAt);
     ev.push({ ds: p.date, start: s, end: s + 30, title: `Post: ${p.hook}`, desc: `${TYPES[p.type].label} · ${F[p.fmt].name}\nPost to: ${Object.keys(p.where).join(", ")}${p.purpose === "virality" ? "" : `\nCTA: ${p.cta}`}` }); });
   downloadIcs(ev, "my-content-schedule.ics");
@@ -2245,18 +2271,19 @@ function openPost(id) {
     <div class="drawer-bar"><span>${fmtDate(p.date)} · ${fmtTime(toMin(p.at || A.postAt))} · ${esc(p.topic)}</span><span><button class="btn" id="dClose">Close ✕</button></span></div>
     <div class="drawer-body dpost">
       <div class="pc-head"><span class="ppill p-${p.purpose}">${pur.label}</span><span class="pc-plats">${platRow(p)}</span></div>
+      <p class="edit-tip">✎ Tap any text to edit it. It saves as you type.</p>
       <div class="pc-desc" contenteditable="true" data-f="point">${esc(p.point)}</div>
       ${postPreview(p)}
       ${swapButtons}
       <div class="props">
-        <label>Post on</label><input class="prop" type="date" data-p="date" value="${p.date}">
-        <label>Post at</label><input class="prop" type="time" data-p="at" value="${p.at || A.postAt}">
+        <label>Post on ✎</label><input class="prop editable" type="date" data-p="date" value="${p.date}">
+        <label>Post at ✎</label><input class="prop editable" type="time" data-p="at" value="${p.at || A.postAt}">
         <label>Content</label><div class="v">${TYPES[p.type].label} · ${esc(f.name)}</div>
-        ${p.type === "carousel" ? "" : `<label>Film on</label><input class="prop" type="date" data-p="film" value="${p.film}">`}
-        <label>Edit on</label><input class="prop" type="date" data-p="edit" value="${p.edit}">
-        <label>Purpose</label><select class="prop" data-p="purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}" ${p.purpose === k ? "selected" : ""}>${v.label}</option>`).join("")}</select>
-        <label>Status</label><select class="prop" data-p="status">${["Idea", "Filmed", "Edited", "Posted"].map(x => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select>
-        <label>Post to</label><div class="v where" id="where">${PLATFORMS.map(pl => { const st = p.where[pl] || "off";
+        ${p.type === "carousel" ? "" : `<label>Film on ✎</label><input class="prop editable" type="date" data-p="film" value="${p.film}">`}
+        <label>Edit on ✎</label><input class="prop editable" type="date" data-p="edit" value="${p.edit}">
+        <label>Purpose ✎</label><select class="prop editable" data-p="purpose">${Object.entries(PURPOSES).map(([k, v]) => `<option value="${k}" ${p.purpose === k ? "selected" : ""}>${v.label}</option>`).join("")}</select>
+        <label>Status ✎</label><select class="prop editable" data-p="status">${["Idea", "Filmed", "Edited", "Posted"].map(x => `<option ${p.status === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+        <label>Post to ✎</label><div class="v where" id="where">${PLATFORMS.map(pl => { const st = p.where[pl] || "off";
           return `<button class="wchip ${st}" data-cyc="${esc(pl)}">${platIcon(pl, st === "done" ? "done" : "plan")} ${esc(pl)}${st === "done" ? " ✓" : ""}</button>`; }).join("")}</div>
       </div>
       <p class="hint" style="margin:-8px 0 0">Tap a platform: not posting → posting → posted ✓</p>
@@ -2296,13 +2323,19 @@ function openBlock(key) {
   const [ds, ti] = key.split("|");
   const b = window.__blocks?.[ds]?.[+ti]; if (!b) return;
   const name = { ideas: "Find ideas", plan: "Plan", film: "Film day", edit: "Edit day" }[b.kind];
-  const hrs = A.time[b.kind].h;
+  const hrs = b.h;
   $("drawer").innerHTML = `
     <div class="drawer-bar"><span>${fmtDate(ds)} · time block</span><span><button class="btn" id="dClose">Close ✕</button></span></div>
     <div class="drawer-body">
       <h2 style="font-size:24px">${blockTitle(b)}</h2>
-      <p class="hint" style="margin:0">${fmtDate(ds)} · ${fmtTime(toMin(A.time[b.kind].at))} – ${fmtTime(toMin(A.time[b.kind].at) + A.time[b.kind].h * 60)}</p>
-      <div><button class="btn primary" id="blkIcs" style="flex:none">Add to my calendar</button></div>
+      <div class="props blk-edit">
+        <label>Day ✎</label><input class="prop editable" type="date" id="bDay" value="${ds}">
+        <label>Starts ✎</label><input class="prop editable" type="time" id="bAt" value="${b.at}">
+        <label>Hours ✎</label><input class="prop editable" type="number" min="0.5" max="12" step="0.5" id="bH" value="${b.h}">
+        <label>Ends</label><div class="v">${fmtTime(toMin(b.at) + b.h * 60)}</div>
+      </div>
+      <p class="hint" style="margin:0">Changes here only move this one block. To change every week, start over and pick a new schedule.</p>
+      <div class="row-btns" style="justify-content:flex-start"><button class="btn primary" id="blkIcs" style="flex:none">Add to my calendar</button><button class="btn danger" id="bDel">Remove block</button></div>
       ${b.need ? `<p class="hint" style="margin:0">These take about ${Math.round(b.need / 60 * 10) / 10}h. You blocked ${hrs}h${b.need / 60 > hrs ? ", so you might need to move one to another day." : " ✨"}</p>` : ""}
       ${b.posts.length ? `<div class="sec"><h3>${b.kind === "plan" ? "Posts coming up this week" : "Posts to " + (b.kind === "film" ? "film" : "edit")}</h3>
         ${b.posts.map(p => `<button class="item c-${p.type}" data-open="${p.id}"><span class="k">${fmtDate(p.date)} · ${TYPES[p.type].label}</span><span class="t">${esc(p.hook)}</span></button>`).join("")}</div>` : ""}
@@ -2310,10 +2343,23 @@ function openBlock(key) {
     </div>`;
   $("drawer").hidden = false; $("scrim").hidden = false;
   $("dClose").onclick = closePost;
-  $("blkIcs").onclick = () => { const st = toMin(A.time[b.kind].at);
-    downloadIcs([{ ds, start: st, end: st + A.time[b.kind].h * 60, title: `${blockTitle(b)} (content)`, desc: [...b.posts.map(p => "• " + p.hook), "", ...BLOCK_TIPS[b.kind].map(t => "- " + t)].join("\n") }], `${b.kind}-${ds}.ics`); };
+  $("blkIcs").onclick = () => { const st = toMin(b.at);
+    downloadIcs([{ ds, start: st, end: st + b.h * 60, title: `${blockTitle(b)} (content)`, desc: [...b.posts.map(p => "• " + p.hook), "", ...BLOCK_TIPS[b.kind].map(t => "- " + t)].join("\n") }], `${b.kind}-${ds}.ics`); };
   $("drawer").onclick = e => { const id = e.target.closest("[data-open]")?.dataset.open; if (id) openPost(id); };
   $("drawer").oninput = null; $("drawer").onchange = null;
+  const setOv = patch => {
+    BOOK.blockOv = BOOK.blockOv || {};
+    BOOK.blockOv[b.key] = { ...(BOOK.blockOv[b.key] || {}), ...patch };
+    save(); showBook(true);
+    if (patch.del) return closePost();
+    const nds = BOOK.blockOv[b.key].ds || b.home;
+    const i = (window.__blocks[nds] || []).findIndex(x => x.key === b.key);
+    if (i >= 0) openBlock(`${nds}|${i}`);
+  };
+  $("bDay").onchange = e => e.target.value && setOv({ ds: e.target.value });
+  $("bAt").onchange = e => e.target.value && setOv({ at: e.target.value });
+  $("bH").onchange = e => +e.target.value > 0 && setOv({ h: +e.target.value });
+  $("bDel").onclick = () => { if (confirm("Remove this time block?")) setOv({ del: true }); };
 }
 function closePost() { $("drawer").hidden = true; $("scrim").hidden = true; $("drawer").onclick = null; }
 $("scrim").onclick = closePost;
@@ -2481,8 +2527,8 @@ function exportNotion() {
     CTA: p.purpose === "virality" ? "" : p.cta, "Film on": p.film ? notionDate(p.film) : "", "Edit on": p.edit ? notionDate(p.edit) : "", Notes: p.notes
   }));
   const sched = [];
-  Object.entries(window.__blocks || {}).sort().forEach(([ds, list]) => list.forEach(b => { const st = toMin(A.time[b.kind].at);
-    sched.push({ Block: blockTitle(b), When: `${notionDate(ds, st)} → ${fmtTime(st + A.time[b.kind].h * 60)}`, Type: BLOCK_NAME[b.kind], Hours: A.time[b.kind].h,
+  Object.entries(window.__blocks || {}).sort().forEach(([ds, list]) => list.forEach(b => { const st = toMin(b.at);
+    sched.push({ Block: blockTitle(b), When: `${notionDate(ds, st)} → ${fmtTime(st + b.h * 60)}`, Type: BLOCK_NAME[b.kind], Hours: b.h,
       Posts: b.posts.map(p => p.hook).join(" / "), Checklist: BLOCK_TIPS[b.kind].join(" / "), Done: "No" }); }));
   dl("content-plan.csv", csvText(["Post", "Date", "Status", "Content", "Purpose", "Pillar", "Platforms", "Posted on", "Format", "Main point", "Script or slides", "CTA", "Film on", "Edit on", "Notes"], plan));
   setTimeout(() => dl("schedule.csv", csvText(["Block", "When", "Type", "Hours", "Posts", "Checklist", "Done"], sched)), 400);
@@ -2605,7 +2651,7 @@ async function exportExcel(btn) {
     const ss = wb.addWorksheet("Schedule");
     head(ss, [["Date", 12], ["Day", 6], ["Time block", 22], ["Hours", 8], ["Posts", 60], ["Checklist", 60], ["Done", 8]]);
     Object.entries(blocks).sort().forEach(([ds, list]) => list.forEach(b => {
-      const row = ss.addRow([ds, DAYS[dowIdx(parse(ds))], b.label.replace(/^\S+\s/, "").replace(/ · .*$/, ""), A.time[b.kind].h,
+      const row = ss.addRow([ds, DAYS[dowIdx(parse(ds))], b.label.replace(/^\S+\s/, "").replace(/ · .*$/, ""), b.h,
         b.posts.map(p => `${fmtDate(p.date)}: ${p.hook}`).join("\n"), BLOCK_TIPS[b.kind].map(t => "• " + t).join("\n"), ""]);
       row.eachCell({ includeEmpty: true }, c => { c.alignment = { wrapText: true, vertical: "top" }; c.font = { name: XL.font, size: 10, color: { argb: XL.ink } };
         c.border = { bottom: { style: "thin", color: { argb: XL.line } } }; });
@@ -2853,15 +2899,16 @@ function flow() {
   // Part 3: your voice
   A.topics.filter(Boolean).forEach((t, i) => {
     const k = () => (A.takes[t] = A.takes[t] || {}), s = sugFor(t);
-    N({ id: `believe${i}`, part: 3, say: `${i === 0 ? "Your take time. " : ""}On ${lowFirst(t)}: I totally believe that…`, type: "text", sugs: s.believe, skip: true, set: v => k().believe = v });
-    N({ id: `disagree${i}`, part: 3, say: "I disagree with people who think…", type: "text", sugs: s.disagree, skip: true, set: v => k().disagree = v });
-    const none = !(k().believe || "").trim() && !(k().disagree || "").trim();
-    N({ id: `untalked${i}`, part: 3, say: none ? "You skipped both, so pick this one: nobody talks about…" : "Nobody talks about…", type: "text", sugs: s.untalked, skip: !none, set: v => k().untalked = v });
+    N({ id: `believe${i}`, part: 3, say: [...(i === 0 ? ["Tip: the more you add here, the more your posts sound like you."] : []), `On ${lowFirst(t)}: I totally believe that…`],
+      type: "text", sugs: s.believe, set: v => k().believe = v });
+    N({ id: `disagree${i}`, part: 3, say: "Want to add more? I disagree with people who think… (optional)", type: "text", sugs: s.disagree, skip: true, set: v => k().disagree = v });
+    N({ id: `untalked${i}`, part: 3, say: "And: nobody talks about… (optional)", type: "text", sugs: s.untalked, skip: true, set: v => k().untalked = v });
   });
   if (A.forWhat !== "faceless") {
     N({ id: "oldMe", part: 3, say: "Story time (skip if you want). Old me was always…", type: "text", sugs: STORY_SUG.oldMe, skip: true, set: v => A.oldMe = v });
     if ((A.oldMe || "").trim()) N({ id: "newMe", part: 3, say: "And me now?", type: "text", sugs: STORY_SUG.newMe, set: v => A.newMe = v });
-    N({ id: "working", part: 3, say: "What are you working on right now?", type: "text", sugs: STORY_SUG.working, skip: true, set: v => A.working = v });
+    N({ id: "working", part: 3, say: "What are you working on right now? Pick any.", type: "multi", own: "Or write your own", skip: true,
+      options: [...new Set([...STORY_SUG.working, ...(A.workingList || [])])].map(x => [x, x]), get: () => A.workingList || [], set: v => { A.workingList = v; A.working = v[0] || ""; } });
   }
   // Part 4: schedule
   N({ id: "sched", part: 4, say: "When can you create? Pick one, you can fine-tune it after.", type: "chips",
@@ -2909,7 +2956,7 @@ function render() {
   for (const s of partSteps) {
     const isCur = s === cur;
     if (isCur && typing) { log += `<div class="msg bot typing"><i></i><i></i><i></i></div>`; break; }
-    log += `<div class="msg bot ${isCur ? "fresh" : ""}">${esc(s.say)}</div>`;
+    [].concat(s.say).forEach(line => log += `<div class="msg bot ${isCur ? "fresh" : ""}">${esc(line)}</div>`);
     if (A.chat[s.id] != null) log += `<button class="msg me" data-edit="${s.id}" title="Tap to change">${esc(A.chat[s.id] || "Skipped")}<span class="pen">✎</span></button>`;
     else if (isCur) { log += widget(s); break; }
     else break;
