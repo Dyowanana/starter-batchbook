@@ -221,6 +221,9 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .dpost .slide.cover .sl-text { font-size: 17px; }
 .dpost .slide .sl-text { font-size: 14px; }
 .dpost .frame { width: min(210px, 62%); }
+.ps-top { background: var(--side); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; }
+.ps-top .props { grid-template-columns: 90px minmax(0, 1fr); }
+.ps-notes { min-height: 38px; background: var(--bg); }
 /* post previews on the first-post card */
 .pv { display: grid; gap: 8px; }
 .pv-label { font: 600 11.5px/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: #8A8396; }
@@ -370,7 +373,7 @@ body.quizmode { background: var(--page, #FFF4E6); transition: background .4s eas
 .tstep .tbody { margin: 8px 0 0 30px; font-size: 14px; display: grid; gap: 6px; }
 .tstep .tbody p { margin: 0; }
 .tstep.done { background: #E3F4E6; }
-.tstep.done .tbody { display: none; }
+.tstep.done .tbody { display: grid; }
 .tstep details summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .deck .btn { border-radius: 999px; padding: 14px 22px; font-weight: 700; }
 .deck .btn.primary { background: #1E1B2E; color: #FFFDF8; flex: 1; }
@@ -1347,7 +1350,7 @@ let A = {
   platforms: [], topics: [""], subs: [[]], takes: {}, oldMe: "", newMe: "", working: "",
   time: { ideas: { h: 1, days: [6], at: "10:00" }, plan: { h: 1, days: [6], at: "11:00" }, film: { h: 2, days: [5], at: "09:00" }, edit: { h: 2, days: [5, 6], at: "14:00" } },
   promise: { carousel: 1, lowEffort: 2, talking: 1, story: 1 },
-  start: iso(tomorrow), end: iso(addDays(tomorrow, 6)), postAt: "19:00",
+  start: iso(tomorrow), end: iso(addDays(tomorrow, 29)), postAt: "19:00",
   ctas: ["follow"], dmWord: "", linkFor: "", name: "", email: "", updates: false
 };
 const PLATFORMS = ["TikTok", "Instagram", "YouTube Shorts", "Facebook"];
@@ -2423,15 +2426,7 @@ function openPost(id) {
     <div class="drawer-bar"><span>${fmtDate(p.date)} · ${fmtTime(toMin(p.at || A.postAt))}</span><span><button class="btn" id="dClose">Close ✕</button></span></div>
     <div class="drawer-body dpost">
       ${p.first ? `<div class="first-tip"><b>Don't overthink your first post.</b><ul>${FIRST_POST_TIPS.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
-      <div class="ps-head">
-        <span class="ps-idea">${esc(p.ideaName || f.name)}</span>
-        <h2 class="ps-hook" contenteditable="true" data-f="hook" spellcheck="false">${esc(p.hook)}</h2>
-        <div class="ps-meta"><span class="pill c-${p.type}">${TYPES[p.type].label}</span><span>~${p.mins || 15} min to make</span><span>${pur.label}</span><span class="pc-plats">${platRow(p)}</span></div>
-      </div>
-      ${p.why ? `<div class="ps-why"><div><b>Why it works</b><p>${esc(p.why)}</p></div><div><b>What you need</b><p>${esc(p.need)}</p></div></div>` : ""}
-      <div class="sec"><h3>Make it <span class="edit-tip">✎ tap to edit</span></h3>${postPreview(p)}${swapButtons}</div>
-      <div class="sec"><h3>Steps <span class="ps-pct">${ring(pct)} ${pct}%</span></h3>${stepsHTML(p)}</div>
-      <details class="ps-more"><summary>Date, time, platforms and notes</summary>
+      <div class="ps-top">
       <div class="props">
         <label>Post on ✎</label><input class="prop editable" type="date" data-p="date" value="${p.date}">
         <label>Post at ✎</label><input class="prop editable" type="time" data-p="at" value="${p.at || A.postAt}">
@@ -2441,14 +2436,19 @@ function openPost(id) {
         <label>Post to ✎</label><div class="v where" id="where">${PLATFORMS.map(pl => { const st = p.where[pl] || "off";
           return `<button class="wchip ${st}" data-cyc="${esc(pl)}">${platIcon(pl, st === "done" ? "done" : "plan")} ${esc(pl)}${st === "done" ? " ✓" : ""}</button>`; }).join("")}</div>
       </div>
-      <textarea class="box" data-p="notes" placeholder="Notes: links, audio, ideas…">${esc(p.notes)}</textarea>
-      </details>
+      <textarea class="box ps-notes" data-p="notes" rows="1" placeholder="✎ Notes: links, audio, ideas…">${esc(p.notes)}</textarea>
+      </div>
+      <div class="ps-head">
+        <span class="ps-idea">${esc(p.ideaName || f.name)}</span>
+        <h2 class="ps-hook" contenteditable="true" data-f="hook" spellcheck="false">${esc(p.hook)}</h2>
+        <div class="ps-meta"><span class="pill c-${p.type}">${TYPES[p.type].label}</span><span>~${p.mins || 15} min to make</span><span>${pur.label}</span><span class="pc-plats">${platRow(p)}</span></div>
+      </div>
+      ${p.why ? `<div class="ps-why"><div><b>Why it works</b><p>${esc(p.why)}</p></div><div><b>What you need</b><p>${esc(p.need)}</p></div></div>` : ""}
+      <div class="sec"><h3>Make it <span class="edit-tip">✎ tap to edit</span></h3>${postPreview(p)}${swapButtons}</div>
+      <div class="sec"><h3>Steps <span class="ps-pct">${ring(pct)} ${pct}%</span></h3>${stepsHTML(p)}</div>
     </div>`;
   $("drawer").hidden = false; $("scrim").hidden = false;
   const d = $("drawer"), body = d.querySelector(".drawer-body");
-  const open = body.querySelector(".ps-more");
-  if (openPost._more) open.open = true;
-  open.ontoggle = () => openPost._more = open.open;
   const again = () => { const y = body.scrollTop; refreshScreen(); openPost(p.id); $("drawer").querySelector(".drawer-body").scrollTop = y; };
   wirePost(body, p, again);
   body.querySelectorAll("[data-p]").forEach(el => {
@@ -3091,13 +3091,17 @@ function flow() {
   // Part 5: cadence
   N({ id: "promise", part: 5, say: "How many posts a week?", type: "chips",
     options: [["2", "2 a week"], ["3", "3 a week"], ["5", "5 a week"], ["7", "Every day"], ["10", "10 a week"], ["14", "2 a day"], ["custom", "I'll pick the mix"]],
-    set: v => { A.customPromise = v === "custom"; if (!A.customPromise) A.promise = splitMix(+v); } });
+    ownType: "number", own: "Or type a number, e.g. 4", ownShow: v => `${v} a week`, ownCheck: v => +v >= 1 && +v <= 21 ? "" : "Pick a number from 1 to 21.",
+    set: v => { A.customPromise = v === "custom"; if (!A.customPromise) A.promise = splitMix(Math.round(+v)); } });
   if (A.customPromise) N({ id: "promiseCard", part: 5, say: "How many of each, every week?", type: "card", view: "promise", summary: () => `${Object.values(A.promise).reduce((a, b) => a + b, 0)} posts a week` });
-  N({ id: "length", part: 5, say: "When do you start, and for how long?", type: "chips",
-    options: [["t1", "Tomorrow · 1 week"], ["t2", "Tomorrow · 2 weeks"], ["m2", "Next Monday · 2 weeks"], ["m4", "Next Monday · 4 weeks"]],
-    set: v => { const t = addDays(new Date(), 1), mon = addDays(new Date(), ((8 - new Date().getDay()) % 7) || 7);
-      const s = v[0] === "t" ? t : mon, w = +v[1]; A.start = iso(s); A.end = iso(addDays(s, w * 7 - 1)); } });
-  N({ id: "postAt", part: 5, say: "What time do you usually post?", type: "chips", options: POST_AT, set: v => A.postAt = v });
+  N({ id: "length", part: 5, say: "When do you start? Your plan covers a month by default.", type: "chips",
+    options: [["t30", "Tomorrow · 1 month"], ["m30", "Next Monday · 1 month"], ["t14", "Tomorrow · 2 weeks"], ["t7", "Tomorrow · 1 week"], ["custom", "Pick my own dates"]],
+    set: v => { A.customDates = v === "custom"; if (A.customDates) return;
+      const t = addDays(new Date(), 1), mon = addDays(new Date(), ((8 - new Date().getDay()) % 7) || 7);
+      const s = v[0] === "t" ? t : mon, n = +v.slice(1); A.start = iso(s); A.end = iso(addDays(s, n - 1)); } });
+  if (A.customDates) N({ id: "datesCard", part: 5, say: "Pick your start and end dates (up to 31 days).", type: "card", view: "dates", summary: () => `${fmtDate(A.start)} → ${fmtDate(A.end)}` });
+  N({ id: "postAt", part: 5, say: "What time do you usually post?", type: "chips", options: POST_AT,
+    ownType: "time", own: "Or pick a time", ownShow: v => fmtTime(toMin(v)), ownCheck: v => v ? "" : "Pick a time.", set: v => A.postAt = v });
   N({ id: "cta", part: 5, say: "What should viewers do after watching? Pick any. Viral posts won't get one, so they don't feel like an ad.", type: "multi", min: 1,
     options: CTAS.map(c => [c.id, c.label]), get: () => A.ctas, set: v => A.ctas = v });
   if (A.ctas.includes("link")) N({ id: "linkFor", part: 5, say: "What's the link in your bio for?", type: "text", sugs: ["my free guide", "my shop", "my newsletter", "booking a call"], set: v => A.linkFor = v });
@@ -3170,7 +3174,8 @@ function renderIntro() {
   $("stepBox").onclick = e => { if (e.target.dataset?.go === "next") { viewPart = 1; render(); } };
 }
 function widget(s) {
-  if (s.type === "chips") return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug" data-pick="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
+  if (s.type === "chips") return `<div class="sugs">${s.options.map(([v, l]) => `<button class="sug" data-pick="${esc(v)}">${esc(l)}</button>`).join("")}</div>
+    ${s.ownType ? `<form class="ownrow" data-own><input id="ownIn" type="${s.ownType}" ${s.ownType === "number" ? 'min="1" max="21" inputmode="numeric"' : ""} placeholder="${esc(s.own || "")}" aria-label="${esc(s.own || "")}"><button class="ownadd" aria-label="Send">↑</button></form>` : ""}`;
   if (s.type === "multi") { const cur = s.get() || [];
     const all = (A.showMore || {})[s.id];
     const opts = s.more && !all ? s.options.filter((o, i) => i < s.more || cur.includes(o[0])) : s.options;
@@ -3233,6 +3238,11 @@ function wire(s) {
   if (f && s) f.onsubmit = e => {
     e.preventDefault();
     const inp = $("ownIn"), v = inp.value.trim().replace(/,$/, "");
+    if (s.type === "chips") {
+      const err = s.ownCheck ? s.ownCheck(v) : (v ? "" : "Type your answer first.");
+      if (err) { $("err").textContent = err; return; }
+      return answer(s, v, s.ownShow ? s.ownShow(v) : v);
+    }
     if (s.type === "multi") {
       if (!v) return;
       const cur = s.get() || [];
@@ -3257,53 +3267,57 @@ const sl = (t, ph, role = "point") => ({ role, t: t || "", ph });
 const IDEAS = {
   carousel: [
     { key: "wishknew", name: "5 things I wish I knew", purpose: "educational", mins: 20,
-      hook: c => `5 things I wish I knew before starting ${c.P}`,
-      slides: c => [sl("Thing 1:", "Your best lesson goes here. Slide 2 decides if people keep swiping."), sl("Thing 2:", "One lesson, one short line"), sl("Thing 3:", "One lesson, one short line"), sl("Thing 4:", "One lesson, one short line"), sl("Thing 5:", "The one that surprised you most")],
-      why: "Lists get saved and shared. People swipe to the end to see all 5.", need: "5 lessons from your own experience. Your phone notes are enough." },
-    { key: "myths", name: "Myth vs truth", purpose: "educational", mins: 20, needs: "disagree",
-      hook: c => `${cap(c.P)} myths I used to believe`,
-      slides: c => [sl(`Myth: ${c.disagree}`, "The myth"), sl("Truth:", "What's actually true, in your words"), sl("Myth:", "Another thing people believe"), sl("Truth:", "What's actually true"), sl("What I do instead:", "Your simple rule now")],
-      why: "Myth-busting makes people stop and check if they believed it too, so they save it.", need: "2–3 myths you hear a lot, and what's really true." },
+      hook: c => `5 things I wish I knew before starting ${c.S}${c.as}`,
+      slides: c => [sl(dot(c.tips[0]), "Your best lesson. Slide 2 decides if people keep swiping."), sl(c.quiet[0] ? `Nobody tells you about ${c.quiet[0]}.` : "", "A lesson nobody told you"),
+        sl(c.myths[0] ? `"${cap(c.myths[0])}" isn't true.` : "", "A myth you fell for"), sl(dot(c.tips[1]), "Another lesson"), sl(dot(c.tips[2]), "The one that surprised you most")],
+      why: "Lists get saved and shared. People swipe to the end to see all 5.", need: "Swap in your own lessons where you can. Real ones beat ours." },
+    { key: "myths", name: "Myth vs truth", purpose: "educational", mins: 20, needs: "myths",
+      hook: c => `3 ${c.P} myths I used to believe`,
+      slides: c => c.myths.slice(0, 3).flatMap(m => [sl(`Myth: ${m}`, "The myth"), sl("Truth:", "What's actually true, in your words")]),
+      why: "Myth-busting makes people check if they believed it too, so they save it.", need: "Write the truth for each myth. One line each." },
     { key: "mistakes", name: "Mistakes I made", purpose: "educational", mins: 20,
-      hook: c => `Mistakes I made with ${c.P} so you don't have to`,
-      slides: c => [sl("Mistake 1:", "Something you did wrong at the start"), sl("Mistake 2:", "One line"), sl("Mistake 3:", "One line"), sl("What I do now:", "The fix, in one line")],
-      why: "Honest mistakes build trust fast, and beginners save them as a warning.", need: "3 mistakes you made. Real ones work best." },
+      hook: c => `${c.who ? "Mistakes I made" + c.as : "Mistakes I made"} with ${c.P}, so you don't have to`,
+      slides: c => [sl(c.myths[0] ? `Thinking ${c.myths[0]}.` : "", "Mistake 1"), sl(c.myths[1] ? `Thinking ${c.myths[1]}.` : "", "Mistake 2"),
+        sl(c.quiet[0] ? `Ignoring ${c.quiet[0]}.` : "", "Mistake 3"), sl(c.tips[0] ? `What I do now: ${c.tips[0]}.` : "What I do now:", "The fix")],
+      why: "Honest mistakes build trust fast, and beginners save them as a warning.", need: "Make each mistake yours: add when it happened." },
     { key: "everyday", name: "What I use every day", purpose: "bts", mins: 15,
-      hook: c => c.who ? `What I use every day as ${c.who}` : `What I use every day for ${c.P}`,
+      hook: c => c.who ? `What I use every day for ${c.P}${c.as}` : `What I use every day for ${c.P}`,
       slides: c => [sl("", "Thing 1 + why you love it, one line"), sl("", "Thing 2 + why"), sl("", "Thing 3 + why"), sl("", "Thing 4 + why"), sl("", "Thing 5 + why")],
-      why: "People love seeing real setups. Easy to make with photos you already have.", need: "Photos of 5 things you actually use (one per slide)." },
+      why: "People love real setups, and it's easy to make with photos you already have.", need: "Photos of 5 things you actually use (one per slide)." },
     { key: "hottake", name: "Hot take, explained", purpose: "community", mins: 15, needs: "believe",
       hook: c => `Unpopular opinion: ${c.believe}.`,
-      slides: c => [sl("Why I think this:", "Your reason, from your own life"), sl("What people get wrong:", "The common belief"), sl("What to do instead:", "One simple step"), sl("Agree or disagree?", "Ask them to comment", "end")],
-      why: "Opinions start comments, and comments push your post to more people.", need: "Just your take. You already wrote it in the quiz." },
+      slides: c => [sl("Why I think this:", "Your reason, from your own life"), sl(c.myths[0] ? `What people get wrong: ${c.myths[0]}.` : "What people get wrong:", "The common belief"),
+        sl(c.tips[1] && c.tips[1] !== c.believe ? `What to do instead: ${c.tips[1]}.` : "What to do instead:", "One simple step"), sl("Agree or disagree?", "Ask them to comment", "end")],
+      why: "Opinions start comments, and comments push your post to more people.", need: "Add one line from your own life on slide 2." },
     { key: "beginnerpro", name: "Beginner vs pro", purpose: "educational", mins: 20,
       hook: c => `Beginner vs pro: ${c.P} edition`,
-      slides: c => [sl("Beginner:", "What beginners do"), sl("Pro:", "What pros do instead"), sl("Beginner:", "Another habit"), sl("Pro:", "The better version"), sl("Which one are you?", "Ask them", "end")],
-      why: "Side-by-side comparisons are easy to read and people tag friends in them.", need: "2–3 habits beginners have, and the better version." },
+      slides: c => [sl(c.myths[0] ? `Beginner: thinks ${c.myths[0]}` : "Beginner:", "What beginners do"), sl(c.tips[0] ? `Pro: knows ${c.tips[0]}` : "Pro:", "What pros do instead"),
+        sl(c.myths[1] ? `Beginner: thinks ${c.myths[1]}` : "Beginner:", "Another habit"), sl(c.tips[1] ? `Pro: knows ${c.tips[1]}` : "Pro:", "The better version"), sl("Which one are you?", "Ask them", "end")],
+      why: "Side-by-side comparisons are easy to read and people tag friends in them.", need: "Nothing extra. Tweak the lines so they sound like you." },
     { key: "typesof", name: "Types of people", purpose: "virality", mins: 15,
       hook: c => `Types of people in ${c.P}`,
       slides: c => [sl("The one who…", "One type + a funny line"), sl("The one who…", "Another type"), sl("The one who…", "Another type"), sl("The one who…", "The most relatable one"), sl("Which one are you?", "End on your funniest one", "end")],
       why: "Relatable lists get sent to friends. That's how new people find you.", need: "4–5 types of people everyone in your niche knows." },
-    { key: "cheatsheet", name: "Cheat sheet", purpose: "educational", mins: 25,
-      hook: c => `${cap(c.P)} cheat sheet (screenshot this)`,
-      slides: c => [sl("", "Tip or rule 1"), sl("", "Tip or rule 2"), sl("", "Tip or rule 3"), sl("", "Tip or rule 4")],
-      why: "'Screenshot this' posts get saved a lot, and saves tell the app your post is useful.", need: "4 quick tips, rules or steps people forget." }
+    { key: "cheatsheet", name: "Cheat sheet", purpose: "educational", mins: 20,
+      hook: c => `${cap(c.P)} cheat sheet${c.as} (screenshot this)`,
+      slides: c => c.tips.slice(0, 4).map((t, i) => sl(dot(t), `Tip ${i + 1}`)),
+      why: "'Screenshot this' posts get saved a lot, and saves tell the app your post is useful.", need: "Make the tips specific: add a number, a time or an example to each." }
   ],
   lowEffort: [
     { key: "nobodytells", name: "Things nobody tells you", purpose: "virality", mins: 10, fmt: "singleBroll",
-      hook: c => `Things nobody tells you about ${c.P}:`,
-      parts: c => ({ 0: "A 7–10s clip of you doing your thing", 2: "Your list goes in the caption: 1… 2… 3…" }),
-      why: "Relatable text on a simple clip. No talking, no editing skills needed.", need: "One 7–10 second clip, and 3 things for the caption." },
+      hook: c => `Things nobody tells you about ${c.S}:`,
+      parts: c => ({ 0: "A 7–10s clip of you doing your thing", 2: c.quiet.length ? { t: c.quiet.slice(0, 3).map((q, i) => `${i + 1}. ${cap(q)}`).join("\n") } : "Your list goes in the caption: 1… 2… 3…" }),
+      why: "Relatable text on a simple clip. No talking, no editing skills needed.", need: "One 7–10 second clip. The list is already in the caption." },
     { key: "pov", name: "POV", purpose: "virality", mins: 10, fmt: "singleBroll",
-      hook: c => c.untalked ? `POV: nobody talks about ${c.untalked}` : `POV: you finally started ${c.P}`,
+      hook: c => c.who ? `POV: you're ${c.who} trying to get into ${c.S}` : (c.untalked ? `POV: nobody talks about ${c.untalked}` : `POV: you finally started ${c.S}`),
       parts: c => ({ 0: "A clip that matches the feeling: walking, setting up, a slow zoom" }),
-      why: "POVs let people see themselves in your post. They're quick to make and easy to share.", need: "One clip and one line of text." },
+      why: "POVs let people see themselves in your post. Quick to make, easy to share.", need: "One clip and one line of text." },
     { key: "opinion", name: "Unpopular opinion", purpose: "virality", mins: 10, fmt: "singleBroll", needs: "believe",
       hook: c => `Unpopular opinion: ${c.believe}.`,
       parts: c => ({ 0: "You looking at the camera, or doing your thing" }),
       why: "A bold line on screen makes people stop and comment.", need: "One clip. The text is your take from the quiz." },
     { key: "dayinlife", name: "A day in my life", purpose: "bts", mins: 15, fmt: "singleBroll",
-      hook: c => c.who ? `A day in my life as ${c.who}` : `A day in my life (${c.P} edition)`,
+      hook: c => c.who ? `A day in my life as ${c.who} (${c.P} edition)` : `A day in my life (${c.P} edition)`,
       parts: c => ({ 0: "5–8 short clips through your day, 1–2 seconds each" }),
       why: "People follow people. Day-in-the-life posts make them feel like they know you.", need: "5–8 short clips you film during a normal day." },
     { key: "recap", name: "My week in 10 seconds", purpose: "bts", mins: 10, fmt: "singleBroll",
@@ -3322,16 +3336,16 @@ const IDEAS = {
       why: "Your opinion is something nobody else can copy. It's what makes people follow you.", need: "Your phone, a window for light, 1 minute." },
     { key: "mythbust", name: "Stop believing this", purpose: "educational", mins: 15, fmt: "valueTalking", needs: "disagree",
       hook: c => `Stop believing ${c.disagree}.`,
-      parts: c => ({ 0: "Why people believe it", 1: "What's actually true, and how you know", 2: "One thing to try instead" }),
+      parts: c => ({ 0: "Why people believe it", 1: c.tips[0] ? { t: `The truth: ${c.tips[0]}.` } : "What's actually true", 2: "One thing to try instead" }),
       why: "Calling out a myth makes people listen to the end to hear why.", need: "Your phone and 1 minute of talking." },
     { key: "startover", name: "If I started today", purpose: "educational", mins: 15, fmt: "numberedTalking",
-      hook: c => `If I started ${c.P} today, here's exactly what I'd do`,
-      parts: c => ({ 0: "What you got wrong at the start", 1: "Step 1", 2: "Step 2", 3: "Step 3" }),
-      why: "People save roadmaps. It positions you as someone a few steps ahead.", need: "3 steps you'd follow if you started over." },
+      hook: c => `If I started ${c.P} today${c.as}, here's exactly what I'd do`,
+      parts: c => ({ 0: "What you got wrong at the start", 1: c.tips[0] ? { t: cap(c.tips[0]) + "." } : "Step 1", 2: c.tips[1] ? { t: cap(c.tips[1]) + "." } : "Step 2", 3: c.tips[2] ? { t: cap(c.tips[2]) + "." } : "Step 3" }),
+      why: "People save roadmaps. It positions you as someone a few steps ahead.", need: "Say each step like you'd tell a friend." },
     { key: "tips3", name: "3 tips I actually use", purpose: "educational", mins: 15, fmt: "numberedTalking",
-      hook: c => `3 ${c.P} tips I actually use`,
-      parts: c => ({ 1: "Tip 1, the best one first", 2: "Tip 2", 3: "Tip 3" }),
-      why: "Short, numbered tips are easy to follow and easy to save.", need: "3 tips you really use." },
+      hook: c => `3 ${c.P} tips I actually use${c.as}`,
+      parts: c => ({ 1: c.tips[0] ? { t: cap(c.tips[0]) + "." } : "Tip 1", 2: c.tips[1] ? { t: cap(c.tips[1]) + "." } : "Tip 2", 3: c.tips[2] ? { t: cap(c.tips[2]) + "." } : "Tip 3" }),
+      why: "Short, numbered tips are easy to follow and easy to save.", need: "Add one example from your life to each tip." },
     { key: "untalked", name: "Nobody talks about this", purpose: "community", mins: 15, fmt: "valueTalking", needs: "untalked",
       hook: c => `Nobody talks about ${c.untalked}.`,
       parts: c => ({ 0: "When you noticed this", 1: "Why it matters", 2: "Ask if they've felt it too" }),
@@ -3339,7 +3353,7 @@ const IDEAS = {
     { key: "qna", name: "Answering a question", purpose: "community", mins: 10, fmt: "valueTalking",
       hook: c => `The question I get most about ${c.P}`,
       parts: c => ({ 0: "The question", 1: "Your honest answer", 2: "Ask them for the next question" }),
-      why: "Answering questions shows you're helpful and gives you endless ideas.", need: "One question people ask you, even a friend counts." }
+      why: "Answering questions shows you're helpful and gives you endless ideas.", need: "One question people ask you. Even a friend's counts." }
   ],
   story: [
     { key: "beforeafter", name: "Before and after", purpose: "virality", mins: 20, fmt: "silentFilm", needs: "story",
@@ -3348,11 +3362,11 @@ const IDEAS = {
       why: "Transformation stories are the most shared posts there are. People watch to see the after.", need: "Old photos for the before, new clips for now." },
     { key: "younger", name: "Letter to younger me", purpose: "community", mins: 15, fmt: "voiceover",
       hook: c => `Things I'd tell myself when I started ${c.P}`,
-      parts: c => ({ 0: "Where you were back then", 1: "What you'd tell yourself", 2: "Where you are now" }),
+      parts: c => ({ 0: "Where you were back then", 1: c.tips[0] ? { t: `${cap(c.tips[0])}.` } : "What you'd tell yourself", 2: "Where you are now" }),
       why: "Advice to your younger self feels personal and helpful at the same time.", need: "A few photos or clips, and a voiceover." },
     { key: "day1", name: "Day 1 of…", purpose: "bts", mins: 10, fmt: "voiceover", needs: "working",
       hook: c => `Day 1 of ${c.working}.`,
-      parts: c => ({ 0: "Why you're starting", 1: "What you're doing today", 2: "Ask them to follow along" }),
+      parts: c => ({ 0: "Why you're starting", 1: "What you're doing today", 2: { t: "Follow along to see how it goes." } }),
       why: "A 'Day 1' starts a series. People follow to see how it goes.", need: "A few clips of today." },
     { key: "clicked", name: "The moment it clicked", purpose: "community", mins: 15, fmt: "voiceover",
       hook: c => `The moment ${c.P} finally clicked for me`,
@@ -3360,6 +3374,18 @@ const IDEAS = {
       why: "Turning points are the heart of a good story. People stay for the 'and then'.", need: "Clips or photos from before and now." }
   ]
 };
+// posts that land around New Year get a timely idea first
+const NEWYEAR = {
+  carousel: { key: "newyear", name: "New year post", purpose: "community", mins: 20, needs: "newyear",
+    hook: c => `Things I'm doing differently with ${c.P} in ${c.year}`,
+    slides: c => [sl(c.tips[0] ? `${cap(c.tips[0])}.` : "", "Change 1"), sl(c.myths[0] ? `No more believing ${c.myths[0]}.` : "", "Change 2"), sl("", "Change 3"), sl("What are you changing?", "Ask them", "end")],
+    why: "Everyone's planning the new year, so 'what I'm changing' posts get saved and shared.", need: "3 things you actually want to change." },
+  talking: { key: "newyear", name: "New year post", purpose: "community", mins: 15, fmt: "valueTalking", needs: "newyear",
+    hook: c => `What I'm leaving behind in ${c.year - 1}`,
+    parts: c => ({ 0: c.old ? { t: `I'm done ${c.old}.` } : "What you're done with", 1: "What you're doing instead", 2: "Ask what they're leaving behind" }),
+    why: "Timely posts ride what everyone's already thinking about.", need: "One honest thing you're leaving behind." }
+};
+const dot = t => t ? cap(t) + "." : "";
 // the very first post: easy, low pressure
 const FIRST_POST_TIPS = ["It won't be perfect. Post it anyway.", "Almost nobody is watching yet. That's freedom, not pressure.", "Done in 15 minutes beats perfect in 3 weeks.", "Your 10th post will be better than your 1st. You only get there by posting this one."];
 function introIdea(type) {
@@ -3375,27 +3401,44 @@ function introIdea(type) {
 
 // give every post a ready-to-make idea that fits its type and the person's answers
 function ideaPass(posts) {
-  const turn = {};
+  const turn = {}, subTurn = {};
+  let newyearUsed = {}; const seenHooks = new Set();
   const sorted = posts.slice().sort((a, b) => a.date.localeCompare(b.date) || toMin(a.at || A.postAt) - toMin(b.at || A.postAt));
   sorted.forEach((p, i) => {
-    const pillar = (p.topic || "").split(" · ")[0], sub = (p.topic || "").split(" · ")[1];
-    const tk = A.takes[pillar] || A.takes[A.topics[0]] || {};
-    const c = { P: lowFirst(sub || (["My story", "Building in public"].includes(pillar) ? A.topics[0] : pillar) || "this"), who: whoAmI(), name: A.name,
-      believe: tk.believe ? phrase(tk.believe) : "", disagree: tk.disagree ? phrase(tk.disagree) : "", untalked: tk.untalked ? phrase(tk.untalked) : "",
-      old: A.oldMe ? phrase(A.oldMe) : "", now: A.newMe ? phrase(A.newMe) : "", working: phrase((A.workingList || [])[i % Math.max(1, (A.workingList || []).length)] || A.working || ""),
-      pillars: A.topics.filter(Boolean).map(lowFirst) };
-    const ok = d => !d.needs || (d.needs === "story" ? c.old && c.now : c[d.needs]);
+    const pillar0 = (p.topic || "").split(" · ")[0], sub = (p.topic || "").split(" · ")[1];
+    const pillar = ["My story", "Building in public"].includes(pillar0) ? (A.topics[0] || "") : pillar0;
+    const tk = A.takes[pillar] || {}, sg = sugFor(pillar), all = tk.all || {};
+    // a specific subject for every post: their subtopic, else one of the niche's subtopics in turn
+    subTurn[pillar] = (subTurn[pillar] || 0) + 1;
+    const S = lowFirst(sub || sg.subs[(subTurn[pillar] - 1) % sg.subs.length] || pillar || "this");
+    const who = whoAmI();
+    const uniq = xs => [...new Set(xs.filter(Boolean).map(phrase))];
+    const d = parse(p.date), md = (d.getMonth() + 1) * 100 + d.getDate();
+    const c = { P: lowFirst(pillar || "this"), S, who, as: who ? ` as ${who}` : "", name: A.name,
+      believe: phrase(tk.believe || ""), disagree: phrase(tk.disagree || ""), untalked: phrase(tk.untalked || ""),
+      tips: uniq([...(all.believe || []), tk.believe, ...sg.believe]), myths: uniq([...(all.disagree || []), tk.disagree, ...sg.disagree]),
+      quiet: uniq([...(all.untalked || []), tk.untalked, ...sg.untalked]),
+      old: A.oldMe ? phrase(A.oldMe) : "", now: A.newMe ? phrase(A.newMe) : "",
+      working: phrase((A.workingList || [])[i % Math.max(1, (A.workingList || []).length)] || A.working || ""),
+      pillars: A.topics.filter(Boolean).map(lowFirst), newyear: md >= 1226 || md <= 107, year: md >= 1226 ? d.getFullYear() + 1 : d.getFullYear() };
+    const ok = x => !x.needs || (x.needs === "story" ? c.old && c.now : Array.isArray(c[x.needs]) ? c[x.needs].length : c[x.needs]);
     let idea;
     if (i === 0) idea = introIdea(p.type);
+    else if (c.newyear && NEWYEAR[p.type] && !newyearUsed[p.type]) { idea = NEWYEAR[p.type]; newyearUsed[p.type] = true; }
     else {
       const list = IDEAS[p.type].filter(ok);
       turn[p.type] = (turn[p.type] || 0) + 1;
       idea = list[(turn[p.type] - 1) % list.length];
     }
     applyIdea(p, idea, c);
+    // never the same post twice: try the niche's other subtopics
+    for (let k = 1; seenHooks.has(p.hook) && k <= sg.subs.length; k++) { c.S = lowFirst(sg.subs[(subTurn[pillar] - 1 + k) % sg.subs.length]); applyIdea(p, idea, c); }
+    // still a repeat (e.g. the same story): use the next idea for this type instead
+    if (seenHooks.has(p.hook) && !p.first) { const list = IDEAS[p.type].filter(ok);
+      for (let k = 1; seenHooks.has(p.hook) && k < list.length; k++) { turn[p.type]++; applyIdea(p, list[(turn[p.type] - 1) % list.length], c); } }
+    seenHooks.add(p.hook);
   });
-}
-function applyIdea(p, idea, c) {
+}function applyIdea(p, idea, c) {
   p.idea = idea.key; p.ideaName = idea.name; p.why = idea.why; p.need = idea.need; p.mins = idea.mins; p.first = idea.key === "intro";
   p.hook = idea.hook(c); p.purpose = p.type === "lowEffort" && idea.key !== "intro" ? "virality" : idea.purpose;
   p.cta = ctaFor(p.purpose, p.topic.split(" · ")[0]);
@@ -3413,7 +3456,8 @@ function applyIdea(p, idea, c) {
   }
 }
 function swapIdea(p) {
-  const list = (p.first ? [] : IDEAS[p.type]).filter(d => !d.needs || (d.needs === "story" ? p.ctx?.old && p.ctx?.now : p.ctx?.[d.needs]));
+  const has = v => Array.isArray(v) ? v.length : v;
+  const list = (p.first ? [] : IDEAS[p.type]).filter(d => !d.needs || (d.needs === "story" ? p.ctx?.old && p.ctx?.now : has(p.ctx?.[d.needs])));
   if (!list.length) return false;
   const i = list.findIndex(d => d.key === p.idea);
   applyIdea(p, list[(i + 1) % list.length], p.ctx || {});
